@@ -14,6 +14,7 @@
 * Improved timeline performance by caching instance field lists per class
 * Improved dynamic text performance by caching the embedded font found for each symbol
 * Improved Animate export speed on Neko by computing CRC32 values with zlib
+* Improved Animate library memory usage by releasing the library's text once its symbols are parsed
 * Changed `AnimateShapeSymbol.commands` to be `null` for shapes loaded from an Animate library
 * Changed `ShapeCommand` and `AnimateShapeCommand` to include `LineGradientStyle`, so exhaustive `switch` statements over them need another case
 * Changed haxelib.json to declare the `format` dependency

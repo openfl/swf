@@ -125,6 +125,20 @@ class AnimateBitmapSymbolTest extends Test
 		#end
 	}
 
+	public function testShapeBitmapsStayReadableAfterUnload():Void
+	{
+		// load() does not parse a library's symbols again, but unload() forgets which bitmaps shapes use
+		var library = createLibrary("reloaded-shape-bitmap-test");
+		library.symbolsByClassName = new Map();
+		var bitmapSymbol = addBitmap(library, 1, "reloaded-shape-bitmap.png");
+		addShape(library, 2, bitmapSymbol.id);
+		library.loaded = true;
+
+		library.unload();
+		library.load();
+		Assert.isTrue(bitmapSymbol.__createBitmapData(library).readable);
+	}
+
 	private static function createLibrary(id:String):AnimateLibrary
 	{
 		var library = new AnimateLibrary(id, id);

@@ -13,6 +13,7 @@ class TestMain extends Sprite
 		runner.addCase(new tests.AnimateBitmapSymbolTest());
 		#end
 		runner.addCase(new tests.AnimateGeneratedClassTest());
+		runner.addCase(new tests.AnimateLibraryLoadTest());
 		runner.addCase(new tests.AnimateLibraryTest());
 		runner.addCase(new tests.AnimateShapeSymbolTest());
 		runner.addCase(new tests.AnimateTimelineTest());
