@@ -24,10 +24,11 @@ class ShapesTest extends Test
 		var mc = new swf.runtime.MovieClip(defTag);
 		Assert.notNull(mc);
 		mc.gotoAndStop(1);
-		#if flash
-		Assert.isTrue(mc.width == 152.0);
+		// OpenFL after 9.5.2 reports a stroke's bounds as Flash does (openfl/openfl#2945)
+		#if (flash || openfl > "9.5.2")
+		Assert.equals(152.0, mc.width);
 		#else
-		Assert.isTrue(mc.width == 153.0);
+		Assert.equals(153.0, mc.width);
 		#end
 		Assert.equals(102.0, mc.height);
 		Assert.equals(1, mc.numChildren);
