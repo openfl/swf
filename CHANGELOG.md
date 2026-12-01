@@ -40,6 +40,7 @@
 * Fixed Animate libraries created without a UUID being registered under a `null` key
 * Fixed processed Animate ZIP files not being closed after writing
 * Fixed the command-line tools showing the version of Lime instead of swf
+* Fixed characters using the `scale9Grid` of a character with the same ID in another SWF file
 
 
 3.4.0 (11/11/2025)

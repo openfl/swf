@@ -21,6 +21,7 @@ class TestMain extends Sprite
 		#if !flash
 		runner.addCase(new tests.DynamicTextFontTest());
 		#end
+		runner.addCase(new tests.ScalingGridTest());
 		runner.addCase(new tests.ShapeExportTest());
 		runner.addCase(new tests.ShapesTest());
 		runner.addCase(new tests.SWFDataTest());
