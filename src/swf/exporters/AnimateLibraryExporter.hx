@@ -57,7 +57,7 @@ import openfl.utils.AssetManifest;
 import openfl.utils.AssetType;
 import openfl.utils.ByteArray;
 import openfl.utils.Endian;
-import haxe.crypto.Crc32;
+import swf.utils.Crc32;
 import haxe.io.Bytes;
 import haxe.io.BytesOutput;
 import haxe.zip.Entry;
