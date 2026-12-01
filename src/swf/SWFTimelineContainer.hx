@@ -62,11 +62,18 @@ class SWFTimelineContainer extends SWFEventDispatcher
 	public static var TIMEOUT:Int = 50;
 	public static var AUTOBUILD_LAYERS:Bool = false;
 	public static var EXTRACT_SOUND_STREAM:Bool = true;
-	public static var scalingGrids(default, null):Map<Int, Int>;
 
 	public var tags(default, null):Array<ITag>;
 	public var tagsRaw(default, null):Array<SWFRawTag>;
 	public var dictionary(default, null):Map<Int, Int>;
+
+	/**
+		The index in the root's tags of the DefineScalingGrid of each character, kept
+		on the root as its dictionary is: as a static, the grids of every SWF parsed in
+		a process shared one map, and a character took the grid, or another tag, of a
+		character with the same id in another SWF.
+	**/
+	public var scalingGrids(default, null):Map<Int, Int>;
 	public var scenes(default, null):Array<Scene>;
 	public var frames(default, null):Array<Frame>;
 	public var layers(default, null):Array<Layer>;
@@ -97,12 +104,11 @@ class SWFTimelineContainer extends SWFEventDispatcher
 	{
 		super();
 
-		if (scalingGrids == null) scalingGrids = new Map<Int, Int>();
-
 		backgroundColor = 0xffffff;
 		tags = new Array<ITag>();
 		tagsRaw = new Array<SWFRawTag>();
 		dictionary = new Map<Int, Int>();
+		scalingGrids = new Map<Int, Int>();
 		scenes = new Array<Scene>();
 		frames = new Array<Frame>();
 		layers = new Array<Layer>();
@@ -130,9 +136,9 @@ class SWFTimelineContainer extends SWFEventDispatcher
 		// trace(characterId  + " getScalingGrid" );
 		// trace(scalingGrids);
 
-		if (scalingGrids.exists(characterId))
+		if (rootTimelineContainer.scalingGrids.exists(characterId))
 		{
-			return cast rootTimelineContainer.tags[scalingGrids.get(characterId)];
+			return cast rootTimelineContainer.tags[rootTimelineContainer.scalingGrids.get(characterId)];
 		}
 		return null;
 	}
@@ -190,6 +196,7 @@ class SWFTimelineContainer extends SWFEventDispatcher
 		frames = new Array<Frame>();
 		layers = new Array<Layer>();
 		dictionary = new Map<Int, Int>();
+		scalingGrids = new Map<Int, Int>();
 		currentFrame = new Frame();
 		frameLabels = new Map<Int, Array<String>>();
 		frameIndexes = new Map<String, Int>();
@@ -558,7 +565,7 @@ class SWFTimelineContainer extends SWFEventDispatcher
 
 	private function processScalingGridTag(tag:TagDefineScalingGrid, currentTagIndex:Int):Void
 	{
-		scalingGrids.set(tag.characterId, currentTagIndex);
+		rootTimelineContainer.scalingGrids.set(tag.characterId, currentTagIndex);
 	}
 
 	private function processAS3Tag(tag:TagDoABC, currentTagIndex:Int):Void
