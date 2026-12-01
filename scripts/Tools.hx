@@ -15,7 +15,7 @@ import swf.tags.TagDefineText;
 import swf.tags.TagPlaceObject;
 import swf.utils.SymbolUtils;
 import swf.SWFTimelineContainer;
-import swf.SWF;
+import swf.SWFRoot;
 import haxe.io.BytesInput;
 import haxe.zip.Reader;
 import haxe.Json;
@@ -143,7 +143,8 @@ class Tools
 
 		var bytes = ByteArray.fromBytes(File.getBytes(swfAsset.sourcePath));
 		bytes = readSWC(bytes);
-		var swf = new SWF(bytes);
+		// SWFRoot, not SWF: SWF starts a completion timer that nothing runs here, and it kept the SWF
+		var swf = new SWFRoot(bytes);
 
 		if (prefix != "" && prefix != null)
 		{
@@ -184,7 +185,7 @@ class Tools
 
 			var symbolID = swf.symbols.get(className);
 			var templateData = null;
-			var symbol = swf.data.getCharacter(symbolID);
+			var symbol = swf.getCharacter(symbolID);
 			var baseClassName = null;
 
 			if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineBits)
@@ -205,7 +206,7 @@ class Tools
 				baseClassName = "openfl.display.MovieClip";
 			}
 
-			var byteCode = swf.data.getByteCodeOfClass(className);
+			var byteCode = swf.getByteCodeOfClass(className);
 			if (byteCode != null)
 			{
 				var classData = byteCode.data.findClassByName(className);
@@ -801,8 +802,7 @@ class Tools
 
 		var bytes:ByteArray = File.getBytes(sourcePath);
 		bytes = readSWC(bytes);
-		var swf = new SWF(bytes);
-		var exporter = new AnimateLibraryExporter(swf.data, targetPath);
+		var exporter = new AnimateLibraryExporter(new SWFRoot(bytes), targetPath);
 
 		if (generate)
 		{
@@ -1117,8 +1117,7 @@ class Tools
 
 						var bytes:ByteArray = File.getBytes(library.sourcePath);
 						bytes = readSWC(bytes);
-						var swf = new SWF(bytes);
-						var exporter = new AnimateLibraryExporter(swf.data, cacheFile);
+						var exporter = new AnimateLibraryExporter(new SWFRoot(bytes), cacheFile);
 
 						if (library.generate != false)
 						{

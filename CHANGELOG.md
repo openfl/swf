@@ -41,6 +41,7 @@
 * Fixed processed Animate ZIP files not being closed after writing
 * Fixed the command-line tools showing the version of Lime instead of swf
 * Fixed characters using the `scale9Grid` of a character with the same ID in another SWF file
+* Fixed the command-line tools keeping every SWF file they process in memory
 
 
 3.4.0 (11/11/2025)
