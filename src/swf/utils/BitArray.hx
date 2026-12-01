@@ -1,7 +1,6 @@
 package swf.utils;
 
 import openfl.utils.ByteArray;
-import haxe.crypto.BaseCode;
 
 class BitArray extends ByteArrayData
 {
@@ -113,45 +112,49 @@ class BitArray extends ByteArrayData
 		bitsPending = 0;
 	}
 
+	/**
+		How many bits a field needs to hold each of `values`: in binary for unsigned ones, and for
+		signed ones in two's complement, with a sign bit. 0 when they are all 0.
+	**/
 	public function calculateMaxBits(signed:Bool, values:Array<Int>):Int
 	{
 		var b:Int = 0;
-		var vmax:Int = SWFData.MIN_INT_VALUE;
-		if (!signed)
+		var negative = false;
+
+		for (value in values)
 		{
-			for (usvalue in values)
+			if (signed && value < 0)
 			{
-				b |= usvalue;
+				// As many bits as its complement, and the sign bit added below
+				b |= ~value;
+				negative = true;
+			}
+			else
+			{
+				b |= value;
 			}
 		}
-		else
+
+		if (b == 0 && !negative)
 		{
-			for (svalue in values)
-			{
-				if (svalue >= 0)
-				{
-					b |= svalue;
-				}
-				else
-				{
-					b |= ~svalue << 1;
-				}
-				if (vmax < svalue)
-				{
-					vmax = svalue;
-				}
-			}
+			return 0;
 		}
-		var bits:Int = 0;
-		if (b > 0)
+
+		return bitLength(b) + (signed ? 1 : 0);
+	}
+
+	/** How many bits `value` takes in binary, as AS3's `value.toString(2).length`, 0 for 0. */
+	private static inline function bitLength(value:Int):Int
+	{
+		var length = 0;
+
+		while (value != 0)
 		{
-			bits = BaseCode.encode(Std.string(b), "01").length;
-			if (signed && vmax > 0 && BaseCode.encode(Std.string(vmax), "01").length >= bits)
-			{
-				bits++;
-			}
+			length++;
+			value >>>= 1;
 		}
-		return bits;
+
+		return length;
 	}
 
 	#if flash
