@@ -15,7 +15,7 @@ import swf.tags.TagDefineText;
 import swf.tags.TagPlaceObject;
 import swf.utils.SymbolUtils;
 import swf.SWFTimelineContainer;
-import swf.SWF;
+import swf.SWFRoot;
 import haxe.io.BytesInput;
 import haxe.zip.Reader;
 import haxe.Json;
@@ -143,7 +143,8 @@ class Tools
 
 		var bytes = ByteArray.fromBytes(File.getBytes(swfAsset.sourcePath));
 		bytes = readSWC(bytes);
-		var swf = new SWF(bytes);
+		// SWFRoot, not SWF: SWF starts a completion timer that nothing runs here, and it kept the SWF
+		var swf = new SWFRoot(bytes);
 
 		if (prefix != "" && prefix != null)
 		{
@@ -184,7 +185,7 @@ class Tools
 
 			var symbolID = swf.symbols.get(className);
 			var templateData = null;
-			var symbol = swf.data.getCharacter(symbolID);
+			var symbol = swf.getCharacter(symbolID);
 			var baseClassName = null;
 
 			if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineBits)
@@ -205,12 +206,12 @@ class Tools
 				baseClassName = "openfl.display.MovieClip";
 			}
 
-			var classData = swf.data.abcData.findClassByName(className);
+			var classData = swf.abcData.findClassByName(className);
 			if (classData != null)
 			{
 				if (classData.superclass != null)
 				{
-					var superClassData = swf.data.abcData.resolveMultiNameByIndex(classData.superclass);
+					var superClassData = swf.abcData.resolveMultiNameByIndex(classData.superclass);
 					switch (superClassData.nameSpace)
 					{
 						case NPublic(_) if (!~/^flash\./.match(superClassData.nameSpaceName)):
@@ -760,8 +761,7 @@ class Tools
 
 		var bytes:ByteArray = File.getBytes(sourcePath);
 		bytes = readSWC(bytes);
-		var swf = new SWF(bytes);
-		var exporter = new AnimateLibraryExporter(swf.data, targetPath);
+		var exporter = new AnimateLibraryExporter(new SWFRoot(bytes), targetPath);
 
 		if (generate)
 		{
@@ -1050,8 +1050,7 @@ class Tools
 
 						var bytes:ByteArray = File.getBytes(library.sourcePath);
 						bytes = readSWC(bytes);
-						var swf = new SWF(bytes);
-						var exporter = new AnimateLibraryExporter(swf.data, cacheFile);
+						var exporter = new AnimateLibraryExporter(new SWFRoot(bytes), cacheFile);
 
 						if (library.generate != false)
 						{
