@@ -42,38 +42,6 @@ class BitArray extends ByteArrayData
 		var bitsConsumed:Int;
 		if (bitsPending > 0)
 		{
-			#if cpp
-			if (bitsPending > bits)
-			{
-				position--;
-				var setValue = readInt();
-				setValue |= value << (bitsPending - bits);
-				position--;
-				writeInt(setValue);
-				bitsConsumed = bits;
-				bitsPending -= bits;
-			}
-			else if (bitsPending == bits)
-			{
-				position--;
-				var setValue = readInt();
-				setValue |= value;
-				position--;
-				writeInt(setValue);
-				bitsConsumed = bits;
-				bitsPending = 0;
-			}
-			else
-			{
-				position--;
-				var setValue = readInt();
-				setValue |= value >> (bits - bitsPending);
-				position--;
-				writeInt(setValue);
-				bitsConsumed = bitsPending;
-				bitsPending = 0;
-			}
-			#else
 			if (bitsPending > bits)
 			{
 				this.set(position - 1, this.get(position - 1) | value << (bitsPending - bits));
@@ -92,7 +60,6 @@ class BitArray extends ByteArrayData
 				bitsConsumed = bitsPending;
 				bitsPending = 0;
 			}
-			#end
 		}
 		else
 		{
