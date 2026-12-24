@@ -205,12 +205,13 @@ class Tools
 				baseClassName = "openfl.display.MovieClip";
 			}
 
-			var classData = swf.data.abcData.findClassByName(className);
-			if (classData != null)
+			var byteCode = swf.data.getByteCodeOfClass(className);
+			if (byteCode != null)
 			{
+				var classData = byteCode.data.findClassByName(className);
 				if (classData.superclass != null)
 				{
-					var superClassData = swf.data.abcData.resolveMultiNameByIndex(classData.superclass);
+					var superClassData = byteCode.data.resolveMultiNameByIndex(classData.superclass);
 					switch (superClassData.nameSpace)
 					{
 						case NPublic(_) if (!~/^flash\./.match(superClassData.nameSpaceName)):

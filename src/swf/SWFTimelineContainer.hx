@@ -8,6 +8,7 @@ import format.abc.Data.Index;
 import format.abc.Data.Name;
 import format.abc.Data.Namespace;
 import format.abc.Data.OpCode;
+import swf.data.SWFByteCode;
 import swf.data.SWFFrameLabel;
 import swf.data.SWFRawTag;
 import swf.data.SWFRecordHeader;
@@ -26,6 +27,7 @@ import swf.tags.TagDefineMorphShape;
 import swf.tags.TagDefineScalingGrid;
 import swf.tags.TagDefineSceneAndFrameLabelData;
 import swf.tags.TagDoABC;
+import swf.tags.TagDoABCDeprecated;
 import swf.tags.TagEnd;
 import swf.tags.TagFrameLabel;
 import swf.tags.TagJPEGTables;
@@ -54,6 +56,8 @@ import openfl.display.Sprite;
 import openfl.events.Event;
 import openfl.utils.ByteArray;
 import openfl.utils.Endian;
+
+using swf.exporters.FrameScriptParser.AVM2;
 
 // import openfl.utils.getTimer;
 class SWFTimelineContainer extends SWFEventDispatcher
@@ -88,8 +92,16 @@ class SWFTimelineContainer extends SWFEventDispatcher
 
 	public var backgroundColor:Int;
 	public var jpegTablesTag:TagJPEGTables;
+
+	/** The byte code of each DoABC tag, in the order of the file **/
+	public var byteCodes(default, null):Array<SWFByteCode>;
+
+	/** The last DoABC tag. `byteCodes` has the byte code of every tag. **/
 	public var abcTag:TagDoABC;
+
+	/** The byte code of the last DoABC tag **/
 	public var abcData:ABCData;
+
 	public var pcode:Array<Array<{pos:Int, opr:OpCode}>>;
 	public var abcClasses(default, null):Map<Int, ClassDef>;
 
@@ -102,6 +114,7 @@ class SWFTimelineContainer extends SWFEventDispatcher
 		backgroundColor = 0xffffff;
 		tags = new Array<ITag>();
 		tagsRaw = new Array<SWFRawTag>();
+		byteCodes = new Array<SWFByteCode>();
 		dictionary = new Map<Int, Int>();
 		scenes = new Array<Scene>();
 		frames = new Array<Frame>();
@@ -397,7 +410,12 @@ class SWFTimelineContainer extends SWFEventDispatcher
 				processScalingGridTag(cast tag, currentTagIndex);
 			// Actionscript 3
 			case TagDoABC.TYPE:
-				processAS3Tag(cast tag, currentTagIndex);
+				// Just store it for now
+				abcTag = cast tag;
+				processAS3Tag(abcTag.bytes);
+			case TagDoABCDeprecated.TYPE:
+				var deprecatedTag:TagDoABCDeprecated = cast tag;
+				processAS3Tag(deprecatedTag.bytes);
 		}
 	}
 
@@ -561,37 +579,25 @@ class SWFTimelineContainer extends SWFEventDispatcher
 		scalingGrids.set(tag.characterId, currentTagIndex);
 	}
 
-	private function processAS3Tag(tag:TagDoABC, currentTagIndex:Int):Void
+	private function processAS3Tag(tagBytes:ByteArray):Void
 	{
-		// Just store it for now
-		abcTag = tag;
+		var byteCode = new SWFByteCode(#if flash haxe.io.Bytes.ofData(tagBytes) #else tagBytes #end);
+		byteCodes.push(byteCode);
+		abcData = byteCode.data;
+		pcode = byteCode.pcode;
+	}
 
-		// trace("ABC: " + tag.toString());
-
-		var bytes = #if flash haxe.io.Bytes.ofData(tag.bytes) #else tag.bytes #end;
-		var input = new haxe.io.BytesInput(bytes);
-		var reader = new format.abc.Reader(input);
-
-		// trace("Reading...");
-		abcData = reader.read();
-
-		pcode = new Array();
-		for (fn in abcData.functions)
+	/**
+		The byte code that defines a class, or null. When several tags define
+		it, Flash uses the first.
+	**/
+	public function getByteCodeOfClass(className:String):SWFByteCode
+	{
+		for (byteCode in byteCodes)
 		{
-			var i = new haxe.io.BytesInput(fn.code);
-			var opr = new format.abc.OpReader(i);
-			var ops = new Array();
-			while (true)
-			{
-				var op:Int;
-				try
-					op = i.readByte()
-				catch (e:haxe.io.Eof)
-					break;
-				ops.push({opr: opr.readOp(op), pos: i.position});
-			}
-			pcode.push(ops);
+			if (byteCode.data.findClassByName(className) != null) return byteCode;
 		}
+		return null;
 	}
 
 	public function buildLayers():Void

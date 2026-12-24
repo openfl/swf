@@ -18,16 +18,16 @@ class FrameScriptParser
 			return null;
 		}
 
-		var classData:ClassDef = null;
 		// symbols from the ExportAssets tag will have a name, but it does not
-		// necessarily represent a class name, so there may not be abcData
-		if (swfData.abcData != null)
+		// necessarily represent a class name, so there may not be byte code
+		var byteCode = swfData.getByteCodeOfClass(className);
+		if (byteCode == null) return null;
+
+		var abcData = byteCode.data;
+		var classData = abcData.findClassByName(className);
+		if (classData.superclass != null)
 		{
-			classData = swfData.abcData.findClassByName(className);
-		}
-		if (classData != null && classData.superclass != null)
-		{
-			var superClassName = swfData.abcData.resolveMultiNameByIndex(classData.superclass);
+			var superClassName = abcData.resolveMultiNameByIndex(classData.superclass);
 			switch (superClassName.nameSpace)
 			{
 				case NPublic(_) if (!~/^flash\./.match(superClassName.nameSpaceName)):
@@ -53,28 +53,28 @@ class FrameScriptParser
 		}
 
 		indentationLevel = 0;
-		var cls:ClassDef = null;
 		// symbols from the ExportAssets tag will have a name, but it does not
-		// necessarily represent a class name, so there may not be abcData
-		if (swfData.abcData != null)
-		{
-			cls = swfData.abcData.findClassByName(className);
-		}
+		// necessarily represent a class name, so there may not be byte code
+		var byteCode = swfData.getByteCodeOfClass(className);
+		if (byteCode == null) return null;
+
+		var abcData = byteCode.data;
+		var cls = abcData.findClassByName(className);
 		var scripts:Array<String> = null;
 
-		if (cls != null && cls.fields != null && cls.fields.length > 0)
+		if (cls.fields != null && cls.fields.length > 0)
 		{
 			for (field in cls.fields)
 			{
 				switch (field.kind)
 				{
 					case FMethod(var idx, _, _, _):
-						var methodName = swfData.abcData.resolveMultiNameByIndex(field.name);
+						var methodName = abcData.resolveMultiNameByIndex(field.name);
 						if (methodName != null && AVM2.FRAME_SCRIPT_METHOD_NAME.match(methodName.name))
 						{
 							var frameNumOneIndexed = Std.parseInt(AVM2.FRAME_SCRIPT_METHOD_NAME.matched(1));
 							// Log.info("", "frame script #" + frameNumOneIndexed);
-							var pcodes:Array<{pos:Int, opr:OpCode}> = swfData.pcode[idx.getIndex()];
+							var pcodes:Array<{pos:Int, opr:OpCode}> = byteCode.getMethodCode(idx);
 							var js = "";
 							var prop:MultiName = null;
 							var stack:Array<Dynamic> = new Array();
@@ -99,28 +99,28 @@ class FrameScriptParser
 										case OPop:
 											stack.pop();
 										case OFindPropStrict(nameIndex):
-											//										prop = swfData.abcData.resolveMultiNameByIndex(nameIndex);
+											//										prop = abcData.resolveMultiNameByIndex(nameIndex);
 										case OGetLex(nameIndex):
 											// Log.info("", "OGetLex: " + nameIndex);
-											prop = swfData.abcData.resolveMultiNameByIndex(nameIndex);
+											prop = abcData.resolveMultiNameByIndex(nameIndex);
 
 											var fullname = "";
 
 											if (prop != null)
 											{
-												fullname += AVM2.getFullName(swfData.abcData, prop, cls);
+												fullname += AVM2.getFullName(abcData, prop, cls);
 												stack.push(fullname);
 											}
 										case OGetProp(nameIndex):
 											var fullname = "";
 
-											prop = swfData.abcData.resolveMultiNameByIndex(nameIndex);
+											prop = abcData.resolveMultiNameByIndex(nameIndex);
 
 											if (prop != null)
 											{
 												if (prop.name != null)
 												{
-													fullname += stack.pop() + "." + AVM2.getFullName(swfData.abcData, prop, cls);
+													fullname += stack.pop() + "." + AVM2.getFullName(abcData, prop, cls);
 												}
 												else
 												{
@@ -133,7 +133,7 @@ class FrameScriptParser
 
 											stack.push(fullname);
 										case OSetProp(nameIndex):
-											prop = swfData.abcData.resolveMultiNameByIndex(nameIndex);
+											prop = abcData.resolveMultiNameByIndex(nameIndex);
 											// Log.info("", "OSetProp stack: " + prop + ", " + stack);
 
 											var result = stack.pop();
@@ -166,20 +166,20 @@ class FrameScriptParser
 
 											js += ind() + instance + name + " = " + result + ";";
 										case OString(strIndex):
-											var str = swfData.abcData.getStringByIndex(strIndex);
+											var str = abcData.getStringByIndex(strIndex);
 											stack.push("\"" + str + "\"");
 										case OInt(i):
 											stack.push(i);
 										// Log.info("", "int: " + i);
 										case OIntRef(nameIndex):
-											stack.push(swfData.abcData.getIntByIndex(nameIndex));
+											stack.push(abcData.getIntByIndex(nameIndex));
 										case OSmallInt(i):
 											stack.push(i);
 										// Log.info("", "smallint: " + i);
 										case OFloat(nameIndex):
-											stack.push(swfData.abcData.getFloatByIndex(nameIndex));
+											stack.push(abcData.getFloatByIndex(nameIndex));
 										case OCallPropVoid(nameIndex, argCount):
-											var temp = AVM2.parseFunctionCall(swfData.abcData, cls, nameIndex, argCount, stack);
+											var temp = AVM2.parseFunctionCall(abcData, cls, nameIndex, argCount, stack);
 
 											var callpropvoid:String = "";
 
@@ -203,14 +203,14 @@ class FrameScriptParser
 											//										stack.pop();
 											//										if (prop != null)
 											//										{
-											//											var temp = AVM2.getFullName(swfData.abcData, prop, cls) + "." + AVM2.parseFunctionCall(swfData.abcData, cls, nameIndex, argCount, stack);
+											//											var temp = AVM2.getFullName(abcData, prop, cls) + "." + AVM2.parseFunctionCall(abcData, cls, nameIndex, argCount, stack);
 											//											trace("OCallProperty pushed to stack", temp);
 											//											stack.push(temp);
 											//										}
 
-											var temp = AVM2.parseFunctionCall(swfData.abcData, cls, nameIndex, argCount, stack);
+											var temp = AVM2.parseFunctionCall(abcData, cls, nameIndex, argCount, stack);
 
-											var prop2 = swfData.abcData.resolveMultiNameByIndex(nameIndex);
+											var prop2 = abcData.resolveMultiNameByIndex(nameIndex);
 
 											var result = "";
 
@@ -232,7 +232,7 @@ class FrameScriptParser
 											// Log.info("", "OConstructProperty stack: " + stack);
 
 											var temp = "";
-											temp += AVM2.parseFunctionCall(swfData.abcData, cls, nameIndex, argCount, stack);
+											temp += AVM2.parseFunctionCall(abcData, cls, nameIndex, argCount, stack);
 											if (temp == "int()")
 											{
 												temp = "0";
@@ -251,7 +251,7 @@ class FrameScriptParser
 										case OInitProp(nameIndex):
 											// Log.info("", "OInitProp stack: " + stack);
 
-											prop = swfData.abcData.resolveMultiNameByIndex(nameIndex);
+											prop = abcData.resolveMultiNameByIndex(nameIndex);
 
 											var temp = stack.pop();
 
@@ -802,7 +802,12 @@ class AVM2
 
 	public static function getFunctionByIndex(abcData:ABCData, i:Index<MethodType>):Function
 	{
-		return abcData.functions[i.getIndex()];
+		// functions are the bodies of methods, and not every method has one
+		for (fn in abcData.functions)
+		{
+			if (fn.type.getIndex() == i.getIndex()) return fn;
+		}
+		return null;
 	}
 
 	public static function resolveMultiNameByIndex(abcData:ABCData, i:Index<Name>):MultiName
