@@ -31,6 +31,7 @@
 * Fixed frame scripts and base classes being lost in SWF files with several `DoABC` tags, by keeping the byte code of each tag in `byteCodes`
 * Fixed the older `DoABC` tag (72) being ignored
 * Fixed frame scripts taking the code of another method in SWF files where some methods have no body, such as the methods of an interface
+* Fixed `EnableTelemetry` tags without a password being reported as having excess bytes
 * Fixed `SWFRoot.publish()` sizing bit fields from the decimal digits of each value, which wrote broken matrices, rectangles, color transforms and shapes
 * Fixed morph shapes moving to the origin at style changes, leaving paths open, and losing focal gradients, gradient modes and the width of filled lines
 * Fixed generated Flash/AIR classes being written to the wrong package directory

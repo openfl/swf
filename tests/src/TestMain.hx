@@ -28,6 +28,7 @@ class TestMain extends Sprite
 		runner.addCase(new tests.SWFLiteExporterTest());
 		#end
 		runner.addCase(new tests.TagDefineFont2Test());
+		runner.addCase(new tests.TagEnableTelemetryTest());
 		runner.addCase(new tests.TimelineTest());
 
 		Report.create(runner);
