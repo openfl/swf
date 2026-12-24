@@ -33,6 +33,7 @@
 * Fixed frame scripts and base classes being lost in SWF files with several `DoABC` tags, by keeping the byte code of each tag in `byteCodes`
 * Fixed the older `DoABC` tag (72) being ignored
 * Fixed frame scripts taking the code of another method in SWF files where some methods have no body, such as the methods of an interface
+* Fixed an exception when a sprite without frames is displayed
 * Fixed `EnableTelemetry` tags without a password being reported as having excess bytes
 * Fixed publishing SWF files on C++ targets, where writing a bit field read past the end of the data or overwrote the bytes after it
 * Fixed `SWFRoot.publish()` sizing bit fields from the decimal digits of each value, which wrote broken matrices, rectangles, color transforms and shapes

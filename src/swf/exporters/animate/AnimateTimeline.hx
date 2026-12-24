@@ -156,6 +156,9 @@ class AnimateTimeline extends Timeline
 
 	public override function enterFrame(currentFrame:Int):Void
 	{
+		// OpenFL enters the first frame of a clip even when it has none
+		if (scenes[0].numFrames == 0) return;
+
 		if (__symbol != null && __symbol.compactTimeline != null)
 		{
 			__enterCompactFrame(currentFrame);

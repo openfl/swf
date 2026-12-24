@@ -63,6 +63,28 @@ class TimelineTest extends Test
 		checkClipDepthChange(clip);
 	}
 
+	public function testAnimateClipWithoutFrames():Void
+	{
+		checkClipWithoutFrames(createAnimateClip([]));
+	}
+
+	public function testAnimateChildWithoutFrames():Void
+	{
+		var library = createAnimateLibrary();
+		addAnimateSprite(library, 11, null, []);
+		var clip:MovieClip = cast addAnimateSprite(library, 10, null, [[animateObject(AnimateFrameObjectType.CREATE, 0, 11, 0, "child")]]).__createObject(library);
+		clip.__enterFrame(0);
+		clip.__enterFrame(1000);
+		Assert.equals(1, clip.numChildren);
+		checkClipWithoutFrames(cast clip.getChildAt(0));
+		library.unload();
+	}
+
+	public function testSWFLiteClipWithoutFrames():Void
+	{
+		checkClipWithoutFrames(createSWFLiteClip([]));
+	}
+
 	public function testAnimateNamedChildrenAreAssignedPerClass():Void
 	{
 		// instance fields are cached by class, so each class must still get its own fields
@@ -79,6 +101,17 @@ class TimelineTest extends Test
 		Assert.notNull(b.second);
 		Assert.notEquals(a1.first, a2.first);
 		library.unload();
+	}
+
+	// OpenFL enters the first frame of a clip that has none
+	private static function checkClipWithoutFrames(clip:MovieClip):Void
+	{
+		clip.__enterFrame(0);
+		clip.gotoAndStop(1);
+		clip.gotoAndPlay(2);
+		clip.__enterFrame(1000);
+		Assert.equals(0, clip.totalFrames);
+		Assert.equals(0, clip.numChildren);
 	}
 
 	private static function checkClipDepthChange(clip:MovieClip):Void

@@ -267,6 +267,9 @@ class SymbolTimeline extends Timeline
 
 	public override function enterFrame(targetFrame:Int):Void
 	{
+		// OpenFL enters the first frame of a clip even when it has none
+		if (scenes[0].numFrames == 0) return;
+
 		if (__symbol != null && targetFrame != __previousFrame)
 		{
 			__updateFrameLabel();
