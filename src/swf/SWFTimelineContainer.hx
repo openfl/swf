@@ -89,6 +89,9 @@ class SWFTimelineContainer extends SWFEventDispatcher
 	private var hasSoundStream:Bool;
 	private var enterFrameProvider:Sprite;
 	private var eof:Bool;
+
+	// Where the tags of this container end, or -1 when they end with the data
+	private var tagsEnd:Int = -1;
 	private var _tmpData:SWFData;
 	private var _tmpVersion:Int;
 	private var _tmpTagIterator:Int = 0;
@@ -223,6 +226,11 @@ class SWFTimelineContainer extends SWFEventDispatcher
 	private function parseTag(data:SWFData, async:Bool = false):ITag
 	{
 		var pos:Int = data.position;
+		// The tags may end without an End tag
+		if (tagsEnd >= 0 && pos >= tagsEnd)
+		{
+			return null;
+		}
 		// Bail out if eof
 		eof = (pos >= data.length);
 		if (eof)

@@ -18,6 +18,7 @@ import sys.FileSystem;
 import sys.io.File;
 import tests.SWFBuilder;
 import tests.ShapeBuilder;
+import tests.TagDefineSpriteTest;
 import utest.Assert;
 import utest.Test;
 
@@ -69,6 +70,20 @@ class AnimateLibraryExporterTest extends Test
 		// the document class is linked to character 0, and is not always named *_fla.MainTimeline
 		var exporter = export(new SWFBuilder().link(0, "MainDocument").parse());
 		Assert.equals("MainDocument", exporter.libraryData.root.className);
+	}
+
+	/**
+		A sprite without an End tag used to take the tags after it, with the one that places the
+		sprite itself, and exporting it never ended.
+	**/
+	public function testSpriteWithoutEnd():Void
+	{
+		var sprite = TagDefineSpriteTest.createSprite([]);
+		var exporter = export(new SWFBuilder().add(sprite).add(TagDefineSpriteTest.createPlacement(1)).parse());
+		var frames:Array<Dynamic> = exporter.libraryData.root.frames;
+		Assert.equals(1, frames.length);
+		Assert.equals(1, frames[0].objects.length);
+		Assert.equals(1, frames[0].objects[0].symbol);
 	}
 
 	public function testLineGradientStyleIsSerialized():Void

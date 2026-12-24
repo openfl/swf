@@ -31,6 +31,9 @@ class TagDefineSprite extends SWFTimelineContainer implements IDefinitionTag
 
 	public function parse(data:SWFData, length:Int, version:Int, async:Bool = false):Void
 	{
+		// A sprite may have no End tag, and the tags after it belong to the file
+		tagsEnd = data.position + length;
+
 		characterId = data.readUI16();
 		frameCount = data.readUI16();
 		/*
