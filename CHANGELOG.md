@@ -55,6 +55,7 @@
 * Fixed the exporters failing with a "Class cast error" when dynamic text uses the older `DefineFont` tag, or a font that is not in the file
 * Fixed `getCharacter()` returning the first tag of the file on C++ when there is no such character
 * Fixed `DefineShape` shapes with 255 or more styles failing to parse
+* Fixed the tags of files protected with SWF Encrypt ending at its signature, so that nothing was exported
 
 
 3.4.0 (11/11/2025)
