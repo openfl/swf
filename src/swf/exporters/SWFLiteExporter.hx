@@ -904,7 +904,7 @@ class SWFLiteExporter
 	{
 		// Log.info("", "processing symbol " + symbol.name);
 
-		var data2 = processTag(cast data.getCharacter(symbol.tagId));
+		var data2:Dynamic = processTag(cast data.getCharacter(symbol.tagId));
 
 		if (data2 == null && (symbol.tagId == 0 || ~/_fla\.MainTimeline$/.match(symbol.name)))
 		{
@@ -914,7 +914,12 @@ class SWFLiteExporter
 		if (data2 != null && symbol.name != null)
 		{
 			data2.className = symbol.name;
-			data2.baseClassName = FrameScriptParser.getBaseClassName(data, symbol.name);
+			// other symbols have no such field, and HashLink cannot add one
+			if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (data2, SpriteSymbol))
+			{
+				var sprite:SpriteSymbol = cast data2;
+				sprite.baseClassName = FrameScriptParser.getBaseClassName(data, symbol.name);
+			}
 		}
 		else if (symbol.name != null && sounds.exists(symbol.tagId))
 		{
