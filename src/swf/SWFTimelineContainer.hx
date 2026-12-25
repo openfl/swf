@@ -23,6 +23,7 @@ import swf.factories.SWFTagFactory;
 import swf.tags.IDefinitionTag;
 import swf.tags.IDisplayListTag;
 import swf.tags.ITag;
+import swf.tags.TagDefineFontInfo;
 import swf.tags.TagDefineMorphShape;
 import swf.tags.TagDefineScalingGrid;
 import swf.tags.TagDefineSceneAndFrameLabelData;
@@ -143,6 +144,23 @@ class SWFTimelineContainer extends SWFEventDispatcher
 		if (tagIndex >= 0 && tagIndex < rootTimelineContainer.tags.length)
 		{
 			return cast rootTimelineContainer.tags[tagIndex];
+		}
+		return null;
+	}
+
+	/**
+		The tag with the name and the characters of a DefineFont font, which has only
+		outlines of its own, or `null` if the file has none for it.
+	**/
+	public function getFontInfo(fontId:Int):TagDefineFontInfo
+	{
+		for (tag in rootTimelineContainer.tags)
+		{
+			if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (tag, TagDefineFontInfo))
+			{
+				var fontInfo:TagDefineFontInfo = cast tag;
+				if (fontInfo.fontId == fontId) return fontInfo;
+			}
 		}
 		return null;
 	}

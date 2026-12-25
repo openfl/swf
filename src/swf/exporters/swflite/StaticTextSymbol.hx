@@ -65,7 +65,8 @@ class StaticTextSymbol extends SWFSymbol
 					for (i in 0...record.glyphs.length)
 					{
 						index = record.glyphs[i];
-						text += String.fromCharCode(font.codes[index]);
+						// a DefineFont font may not say which characters its glyphs are
+						if (index < font.codes.length) text += String.fromCharCode(font.codes[index]);
 
 						for (command in font.glyphs[index])
 						{

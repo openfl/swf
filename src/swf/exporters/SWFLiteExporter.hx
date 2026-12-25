@@ -410,8 +410,44 @@ class SWFLiteExporter
 
 			return symbol;
 		}
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (tag, TagDefineFont))
+		{
+			var defineFont:TagDefineFont = cast tag;
+			// The oldest kind of font has only outlines, the rest is in a tag of its own
+			var fontInfo = data.getFontInfo(defineFont.characterId);
+			var symbol = new FontSymbol();
+			symbol.id = defineFont.characterId;
+			symbol.glyphs = new Array<Array<ShapeCommand>>();
+			symbol.advances = new Array<Int>();
+			symbol.ascent = 0;
+			symbol.bold = fontInfo != null && fontInfo.bold;
+			symbol.codes = fontInfo != null ? fontInfo.codeTable.copy() : new Array<Int>();
+			symbol.descent = 0;
+			symbol.italic = fontInfo != null && fontInfo.italic;
+			symbol.leading = 0;
+			symbol.name = fontInfo != null ? fontInfo.fontName : null;
+
+			swfLite.symbols.set(symbol.id, symbol);
+
+			return symbol;
+		}
 
 		return null;
+	}
+
+	private function addGlyph(font:FontSymbol, defineFont:TagDefineFont, index:Int):Void
+	{
+		if (font.glyphs[index] != null) return;
+
+		var handler = new ShapeCommandExporter(data);
+		defineFont.export(handler, index);
+		font.glyphs[index] = handler.commands;
+		// Only the newer fonts have a layout
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (defineFont, TagDefineFont2))
+		{
+			var advances = cast(defineFont, TagDefineFont2).fontAdvanceTable;
+			font.advances[index] = advances[index];
+		}
 	}
 
 	private function addShape(tag:TagDefineShape):SWFSymbol
@@ -766,7 +802,7 @@ class SWFLiteExporter
 		var records = [];
 
 		var font:FontSymbol = null;
-		var defineFont:TagDefineFont2 = null;
+		var defineFont:TagDefineFont = null;
 
 		for (record in tag.records)
 		{
@@ -791,8 +827,6 @@ class SWFLiteExporter
 
 			if (font != null)
 			{
-				var handler = new ShapeCommandExporter(data);
-
 				for (glyphEntry in record.glyphEntries)
 				{
 					var index = glyphEntry.index;
@@ -800,13 +834,7 @@ class SWFLiteExporter
 					advances.push(glyphEntry.advance);
 					glyphs.push(index);
 
-					if (font.glyphs[index] == null)
-					{
-						handler.beginShape();
-						defineFont.export(handler, index);
-						font.glyphs[index] = handler.commands.copy();
-						font.advances[index] = defineFont.fontAdvanceTable[index];
-					}
+					addGlyph(font, defineFont, index);
 				}
 			}
 

@@ -2,6 +2,7 @@ package tools;
 
 import openfl.display.DisplayObject;
 import openfl.display.MovieClip;
+import openfl.text.StaticText;
 import swf.data.SWFMatrix;
 import swf.data.SWFRectangle;
 import swf.exporters.AnimateLibraryExporter;
@@ -13,6 +14,7 @@ import swf.tags.TagPlaceObject2;
 import swf.tags.TagRemoveObject2;
 import swf.tags.TagShowFrame;
 import sys.io.File;
+import tests.FontBuilder;
 import tests.MorphShapeTest;
 import tests.SWFBuilder;
 import tests.ShapeBuilder;
@@ -139,6 +141,43 @@ class RoundTripTest extends Test
 				states.push(describe(clip));
 			}
 			Assert.equals("20x20 at 0, 30x30 at 0, 40x40 at 0, 40x40 at 0, 30x30 at 0, 20x20 at 0", states.join(", "));
+
+			library.unload();
+			async.done();
+		}).onError(function(error)
+		{
+			Assert.fail("Could not load the exported library: " + error);
+			async.done();
+		});
+	}
+
+	public function testStaticTextRoundTrip(async:Async):Void
+	{
+		// the oldest kind of font, with the tag that names its characters and without
+		var sprite = new TagDefineSprite();
+		sprite.characterId = 10;
+		sprite.frameCount = 1;
+		var builder = new SWFBuilder()
+			.add(FontBuilder.createFont(1, "AB"))
+			.add(FontBuilder.createFontInfo2(1, "AB"))
+			.add(FontBuilder.createFont(2, "AB"));
+		for (font in 1...3)
+		{
+			builder.add(FontBuilder.createText(20 + font, font, [1, 0]));
+			sprite.tags.push(place(font, 20 + font));
+		}
+		sprite.tags.push(new TagShowFrame());
+		sprite.tags.push(new TagEnd());
+
+		var path = AnimateLibraryExporterTest.tempPath("static-text-round-trip.zip");
+		new AnimateLibraryExporter(builder.add(sprite).link(10, "TextClip").parse(), path);
+
+		AnimateLibrary.loadFromBytes(File.getBytes(path)).onComplete(function(library)
+		{
+			var clip = library.getMovieClip("TextClip");
+			Assert.equals("100x75 at 0 | 100x75 at 0", describe(clip));
+			var texts = [for (i in 0...clip.numChildren) cast(clip.getChildAt(i), StaticText).text];
+			Assert.same(["BA", ""], texts);
 
 			library.unload();
 			async.done();

@@ -16,6 +16,7 @@ import swf.tags.TagDefineShape;
 import swf.tags.TagDefineSound;
 import sys.FileSystem;
 import sys.io.File;
+import tests.FontBuilder;
 import tests.SWFBuilder;
 import tests.ShapeBuilder;
 import tests.TagDefineSpriteTest;
@@ -84,6 +85,24 @@ class AnimateLibraryExporterTest extends Test
 		Assert.equals(1, frames.length);
 		Assert.equals(1, frames[0].objects.length);
 		Assert.equals(1, frames[0].objects[0].symbol);
+	}
+
+	public function testDefineFontOfStaticText():Void
+	{
+		var exporter = export(new SWFBuilder()
+			.add(FontBuilder.createFont(1, "AB"))
+			.add(FontBuilder.createFontInfo2(1, "AB"))
+			.add(FontBuilder.createText(2, 1, [1, 0]))
+			.link(2, "Static")
+			.parse());
+		Assert.same([1, 0], exporter.libraryData.symbols.get(2).records[0].glyphs);
+		Assert.same([true, true], describeGlyphs(exporter, 1));
+
+		var font = exporter.libraryData.symbols.get(1);
+		Assert.equals("Test", font.name);
+		Assert.same([65, 66], font.codes);
+		Assert.isTrue(font.bold);
+		Assert.isTrue(font.italic);
 	}
 
 	public function testLineGradientStyleIsSerialized():Void
@@ -199,6 +218,12 @@ class AnimateLibraryExporterTest extends Test
 			frames: [{objects: [{name: "child", symbol: 1}]}]
 		});
 		return exporter;
+	}
+
+	private static function describeGlyphs(exporter:AnimateLibraryExporter, fontID:Int):Array<Bool>
+	{
+		var font = exporter.libraryData.symbols.get(fontID);
+		return font == null ? null : [for (glyph in (font.glyphs : Array<Array<Dynamic>>)) glyph != null && glyph.length > 0];
 	}
 
 	private static function export(swf:SWFRoot, path:String = null):AnimateLibraryExporter

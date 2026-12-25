@@ -519,8 +519,128 @@ class AnimateLibraryExporter
 
 			return symbol;
 		}
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (tag, TagDefineFont))
+		{
+			var defineFont:TagDefineFont = cast tag;
+			// The oldest kind of font has only outlines, the rest is in a tag of its own
+			var fontInfo = swfData.getFontInfo(defineFont.characterId);
+			var symbol:Dynamic = {};
+			symbol.type = SWFSymbolType.FONT;
+			symbol.id = defineFont.characterId;
+			symbol.glyphs = new Array<Array<Dynamic>>();
+			symbol.advances = new Array<Int>();
+			symbol.ascent = 0;
+			symbol.bold = fontInfo != null && fontInfo.bold;
+			symbol.codes = fontInfo != null ? fontInfo.codeTable.copy() : new Array<Int>();
+			symbol.descent = 0;
+			symbol.italic = fontInfo != null && fontInfo.italic;
+			symbol.leading = 0;
+			symbol.name = fontInfo != null ? fontInfo.fontName : null;
+
+			libraryData.symbols.set(symbol.id, symbol);
+
+			return symbol;
+		}
 
 		return null;
+	}
+
+	private function addGlyph(font:Dynamic, defineFont:TagDefineFont, index:Int):Void
+	{
+		if (font.glyphs[index] != null) return;
+
+		var handler = new ShapeCommandExporter(swfData);
+		defineFont.export(handler, index);
+
+		var commands:Array<Dynamic> = [];
+		for (command in handler.commands)
+		{
+			switch (command)
+			{
+				case LineStyle(thickness, color, alpha, pixelHinting, scaleMode, startCaps, joints, miterLimit):
+					if (thickness == null && color == null && alpha == null)
+					{
+						commands.push(SWFShapeCommandType.CLEAR_LINE_STYLE);
+					}
+					else
+					{
+						commands.push(SWFShapeCommandType.LINE_STYLE);
+						commands.push(thickness);
+						commands.push(color);
+						commands.push(alpha);
+						commands.push(pixelHinting);
+						commands.push(scaleMode);
+						commands.push(startCaps);
+						commands.push(joints);
+						commands.push(miterLimit);
+					}
+
+				case LineGradientStyle(type, colors, alphas, ratios, matrix, spreadMethod, interpolationMethod, focalPointRatio):
+					commands.push(SWFShapeCommandType.LINE_GRADIENT_STYLE);
+					commands.push(type);
+					commands.push(colors);
+					commands.push(alphas);
+					commands.push(ratios);
+					commands.push(serializeMatrix(matrix));
+					commands.push(spreadMethod);
+					commands.push(interpolationMethod);
+					commands.push(focalPointRatio);
+
+				case BeginFill(color, alpha):
+					commands.push(SWFShapeCommandType.BEGIN_FILL);
+					commands.push(color);
+					commands.push(alpha);
+
+				case BeginGradientFill(type, colors, alphas, ratios, matrix, spreadMethod, interpolationMethod, focalPointRatio):
+					commands.push(SWFShapeCommandType.BEGIN_GRADIENT_FILL);
+					commands.push(type);
+					commands.push(colors);
+					commands.push(alphas);
+					commands.push(ratios);
+					commands.push(serializeMatrix(matrix));
+					commands.push(spreadMethod);
+					commands.push(interpolationMethod);
+					commands.push(focalPointRatio);
+
+				case BeginBitmapFill(bitmapID, matrix, repeat, smooth):
+					commands.push(SWFShapeCommandType.BEGIN_BITMAP_FILL);
+					commands.push(bitmapID);
+					commands.push(serializeMatrix(matrix));
+					commands.push(repeat);
+					commands.push(smooth);
+					processTag(cast swfData.getCharacter(bitmapID));
+
+				case EndFill:
+					commands.push(SWFShapeCommandType.END_FILL);
+
+				case MoveTo(x, y):
+					commands.push(SWFShapeCommandType.MOVE_TO);
+					commands.push(twip(x));
+					commands.push(twip(y));
+
+				case LineTo(x, y):
+					commands.push(SWFShapeCommandType.LINE_TO);
+					commands.push(twip(x));
+					commands.push(twip(y));
+
+				case CurveTo(controlX, controlY, anchorX, anchorY):
+					commands.push(SWFShapeCommandType.CURVE_TO);
+					commands.push(twip(controlX));
+					commands.push(twip(controlY));
+					commands.push(twip(anchorX));
+					commands.push(twip(anchorY));
+
+				default:
+			}
+		}
+
+		font.glyphs[index] = commands;
+		// Only the newer fonts have a layout
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (defineFont, TagDefineFont2))
+		{
+			var advances = cast(defineFont, TagDefineFont2).fontAdvanceTable;
+			font.advances[index] = advances[index];
+		}
 	}
 
 	private function addShape(tag:TagDefineShape):Dynamic
@@ -998,7 +1118,7 @@ class AnimateLibraryExporter
 		var records = [];
 
 		var font:Dynamic = null;
-		var defineFont:TagDefineFont2 = null;
+		var defineFont:TagDefineFont = null;
 
 		for (record in tag.records)
 		{
@@ -1025,8 +1145,6 @@ class AnimateLibraryExporter
 
 			if (font != null)
 			{
-				var handler = new ShapeCommandExporter(swfData);
-
 				for (glyphEntry in record.glyphEntries)
 				{
 					var index = glyphEntry.index;
@@ -1034,95 +1152,7 @@ class AnimateLibraryExporter
 					advances.push(glyphEntry.advance);
 					glyphs.push(index);
 
-					if (font.glyphs[index] == null)
-					{
-						handler.beginShape();
-						defineFont.export(handler, index);
-
-						var commands:Array<Dynamic> = [];
-						for (command in handler.commands)
-						{
-							switch (command)
-							{
-								case LineStyle(thickness, color, alpha, pixelHinting, scaleMode, startCaps, joints, miterLimit):
-									if (thickness == null && color == null && alpha == null)
-									{
-										commands.push(SWFShapeCommandType.CLEAR_LINE_STYLE);
-									}
-									else
-									{
-										commands.push(SWFShapeCommandType.LINE_STYLE);
-										commands.push(thickness);
-										commands.push(color);
-										commands.push(alpha);
-										commands.push(pixelHinting);
-										commands.push(scaleMode);
-										commands.push(startCaps);
-										commands.push(joints);
-										commands.push(miterLimit);
-									}
-
-								case LineGradientStyle(type, colors, alphas, ratios, matrix, spreadMethod, interpolationMethod, focalPointRatio):
-									commands.push(SWFShapeCommandType.LINE_GRADIENT_STYLE);
-									commands.push(type);
-									commands.push(colors);
-									commands.push(alphas);
-									commands.push(ratios);
-									commands.push(serializeMatrix(matrix));
-									commands.push(spreadMethod);
-									commands.push(interpolationMethod);
-									commands.push(focalPointRatio);
-
-								case BeginFill(color, alpha):
-									commands.push(SWFShapeCommandType.BEGIN_FILL);
-									commands.push(color);
-									commands.push(alpha);
-
-								case BeginGradientFill(type, colors, alphas, ratios, matrix, spreadMethod, interpolationMethod, focalPointRatio):
-									commands.push(SWFShapeCommandType.BEGIN_GRADIENT_FILL);
-									commands.push(type);
-									commands.push(colors);
-									commands.push(alphas);
-									commands.push(ratios);
-									commands.push(serializeMatrix(matrix));
-									commands.push(spreadMethod);
-									commands.push(interpolationMethod);
-									commands.push(focalPointRatio);
-
-								case BeginBitmapFill(bitmapID, matrix, repeat, smooth):
-									commands.push(SWFShapeCommandType.BEGIN_BITMAP_FILL);
-									commands.push(bitmapID);
-									commands.push(serializeMatrix(matrix));
-									commands.push(repeat);
-									commands.push(smooth);
-									processTag(cast swfData.getCharacter(bitmapID));
-
-								case EndFill:
-									commands.push(SWFShapeCommandType.END_FILL);
-
-								case MoveTo(x, y):
-									commands.push(SWFShapeCommandType.MOVE_TO);
-									commands.push(twip(x));
-									commands.push(twip(y));
-
-								case LineTo(x, y):
-									commands.push(SWFShapeCommandType.LINE_TO);
-									commands.push(twip(x));
-									commands.push(twip(y));
-
-								case CurveTo(controlX, controlY, anchorX, anchorY):
-									commands.push(SWFShapeCommandType.CURVE_TO);
-									commands.push(twip(controlX));
-									commands.push(twip(controlY));
-									commands.push(twip(anchorX));
-									commands.push(twip(anchorY));
-
-								default:
-							}
-						}
-						font.glyphs[index] = commands;
-						font.advances[index] = defineFont.fontAdvanceTable[index];
-					}
+					addGlyph(font, defineFont, index);
 				}
 			}
 
