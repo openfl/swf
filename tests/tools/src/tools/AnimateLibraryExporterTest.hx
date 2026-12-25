@@ -136,6 +136,45 @@ class AnimateLibraryExporterTest extends Test
 		Assert.equals(2560, font3.leading);
 	}
 
+	public function testEditTextKeepsEveryGlyph():Void
+	{
+		// what dynamic text shows can change at any time, here static text uses one letter of the first font
+		var exporter = export(new SWFBuilder()
+			.add(FontBuilder.createFont2(1, "A01"))
+			.add(FontBuilder.createText(2, 1, [0]))
+			.add(FontBuilder.createEditText(3, 1))
+			.add(FontBuilder.createFont2(4, "01"))
+			.add(FontBuilder.createEditText(5, 4))
+			.add(FontBuilder.createFont2(6, "ABC"))
+			.add(FontBuilder.createText(7, 6, [1]))
+			.link(2, "Static")
+			.link(3, "Shared")
+			.link(5, "Alone")
+			.link(7, "StaticOnly")
+			.parse());
+		Assert.same([true, true, true], describeGlyphs(exporter, 1));
+		Assert.same([true, true], describeGlyphs(exporter, 4));
+		// static text never changes, so its fonts keep the glyphs it uses
+		Assert.same([false, true], describeGlyphs(exporter, 6));
+	}
+
+	public function testDeviceTextKeepsNoFont():Void
+	{
+		// dynamic text takes its line height from an exported font, and a font without glyphs has none to give
+		var exporter = export(new SWFBuilder()
+			.add(FontBuilder.createFont3(1, "01"))
+			.add(FontBuilder.createEditText(2, 1, false))
+			.add(FontBuilder.createFont3(3, ""))
+			.add(FontBuilder.createEditText(4, 3))
+			.link(2, "Device")
+			.link(4, "Empty")
+			.parse());
+		Assert.isTrue(exporter.libraryData.symbols.exists(2));
+		Assert.isTrue(exporter.libraryData.symbols.exists(4));
+		Assert.isFalse(exporter.libraryData.symbols.exists(1));
+		Assert.isFalse(exporter.libraryData.symbols.exists(3));
+	}
+
 	public function testLineGradientStyleIsSerialized():Void
 	{
 		var tag = new TagDefineShape();

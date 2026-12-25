@@ -72,6 +72,50 @@ class SWFLiteExporterTest extends Test
 		checkMetrics(checkStaticText(FontBuilder.createFont3(1, "AB"), null, "BA"));
 	}
 
+	public function testStaticTextKeepsTheGlyphsItUses():Void
+	{
+		var exporter = new SWFLiteExporter(new SWFBuilder()
+			.add(FontBuilder.createFont2(1, "ABC"))
+			.add(FontBuilder.createText(2, 1, [1]))
+			.link(2, "Static")
+			.parse());
+		Assert.same([false, true], describeGlyphs(exporter, 1));
+	}
+
+	public function testEditTextKeepsEveryGlyph():Void
+	{
+		// what dynamic text shows can change at any time, here static text uses one letter of the first font
+		var exporter = new SWFLiteExporter(new SWFBuilder()
+			.add(FontBuilder.createFont2(1, "A01"))
+			.add(FontBuilder.createText(2, 1, [0]))
+			.add(FontBuilder.createEditText(3, 1))
+			.add(FontBuilder.createFont2(4, "01"))
+			.add(FontBuilder.createEditText(5, 4))
+			.link(2, "Static")
+			.link(3, "Shared")
+			.link(5, "Alone")
+			.parse());
+		Assert.same([true, true, true], describeGlyphs(exporter, 1));
+		Assert.same([true, true], describeGlyphs(exporter, 4));
+	}
+
+	public function testDeviceTextKeepsNoFont():Void
+	{
+		// dynamic text takes its line height from an exported font, and a font without glyphs has none to give
+		var exporter = new SWFLiteExporter(new SWFBuilder()
+			.add(FontBuilder.createFont3(1, "01"))
+			.add(FontBuilder.createEditText(2, 1, false))
+			.add(FontBuilder.createFont3(3, ""))
+			.add(FontBuilder.createEditText(4, 3))
+			.link(2, "Device")
+			.link(4, "Empty")
+			.parse());
+		Assert.isTrue(exporter.swfLite.symbols.exists(2));
+		Assert.isTrue(exporter.swfLite.symbols.exists(4));
+		Assert.isFalse(exporter.swfLite.symbols.exists(1));
+		Assert.isFalse(exporter.swfLite.symbols.exists(3));
+	}
+
 	private static function checkMetrics(font:FontSymbol):Void
 	{
 		// in the units of DefineFont3, 20480 to the em, whatever kind the font is
@@ -93,6 +137,12 @@ class SWFLiteExporterTest extends Test
 		Assert.equals(100, Math.round(text.width));
 		Assert.equals(75, Math.round(text.height));
 		return cast exporter.swfLite.symbols.get(1);
+	}
+
+	private static function describeGlyphs(exporter:SWFLiteExporter, fontID:Int):Array<Bool>
+	{
+		var font:FontSymbol = cast exporter.swfLite.symbols.get(fontID);
+		return font == null ? null : [for (glyph in font.glyphs) glyph != null && glyph.length > 0];
 	}
 	#end
 }

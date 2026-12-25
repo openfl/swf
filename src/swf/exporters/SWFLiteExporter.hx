@@ -455,6 +455,19 @@ class SWFLiteExporter
 		}
 	}
 
+	private function addGlyphs(defineFont:TagDefineFont2):Void
+	{
+		// Without a layout the font has no line height either, and dynamic text would take that from it
+		if (defineFont.glyphShapeTable.length == 0 || !defineFont.hasLayout) return;
+
+		// Dynamic text can show any character of its font, whatever it shows at first
+		var font:FontSymbol = processTag(defineFont);
+		for (index in 0...defineFont.glyphShapeTable.length)
+		{
+			addGlyph(font, defineFont, index);
+		}
+	}
+
 	private function addShape(tag:TagDefineShape):SWFSymbol
 	{
 		var handler = new ShapeCommandExporter(data);
@@ -773,9 +786,9 @@ class SWFLiteExporter
 		{
 			var font:IDefinitionTag = cast data.getCharacter(tag.fontId);
 
-			if (font != null)
+			if (tag.useOutlines && #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (font, TagDefineFont2))
 			{
-				// processTag (font);
+				addGlyphs(cast font);
 			}
 
 			symbol.fontID = tag.fontId;

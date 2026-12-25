@@ -5,6 +5,7 @@ import swf.data.SWFMatrix;
 import swf.data.SWFRectangle;
 import swf.data.SWFShape;
 import swf.data.SWFTextRecord;
+import swf.tags.TagDefineEditText;
 import swf.tags.TagDefineFont;
 import swf.tags.TagDefineFont2;
 import swf.tags.TagDefineFont3;
@@ -71,6 +72,19 @@ class FontBuilder
 		text.textBounds = createRectangle();
 		text.textMatrix = new SWFMatrix();
 		text.records.push(record);
+		return text;
+	}
+
+	public static function createEditText(characterId:Int, fontId:Int, useOutlines:Bool = true):TagDefineEditText
+	{
+		var text = new TagDefineEditText();
+		text.characterId = characterId;
+		text.bounds = createRectangle();
+		text.variableName = "";
+		text.hasFont = true;
+		text.fontId = fontId;
+		text.fontHeight = TEXT_HEIGHT;
+		text.useOutlines = useOutlines;
 		return text;
 	}
 
