@@ -17,10 +17,12 @@ import swf.exporters.AnimateLibraryExporter;
 import swf.tags.TagDefineBitsJPEG3;
 import swf.tags.TagDefineShape;
 import swf.tags.TagDefineSound;
+import swf.tags.TagFrameLabel;
 import sys.FileSystem;
 import sys.io.File;
 import tests.FontBuilder;
 import tests.JPEGBuilder;
+import tests.RawTag;
 import tests.SWFBuilder;
 import tests.ShapeBuilder;
 import tests.TagDefineBitsTest;
@@ -238,6 +240,15 @@ class AnimateLibraryExporterTest extends Test
 		var mask = Image.fromBytes(entries.get("symbols/1a.png"));
 		Assert.equals(16, mask.width);
 		Assert.equals(8, mask.height);
+	}
+
+	/** Text in the code page of an old computer cannot be written as JSON, which used to end the export **/
+	public function testTextOfOldFiles():Void
+	{
+		var path = tempPath("old-text.zip");
+		export(new SWFBuilder().add(new RawTag(TagFrameLabel.TYPE, RawTag.createBytes([0x63, 0x61, 0x66, 0xE9, 0]))).parse(), path);
+		var symbols:Array<Dynamic> = Json.parse(readZip(path).get("data.json").toString()).symbols;
+		Assert.equals("caf\u00E9", symbols[0].frames[0].labels[0]);
 	}
 
 	public function testLineGradientStyleIsSerialized():Void

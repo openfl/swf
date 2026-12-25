@@ -36,6 +36,25 @@ class TagDefineFontInfoTest extends Test
 		check(info, new TagDefineFontInfo());
 	}
 
+	public function testNameOfOldFiles():Void
+	{
+		// one letter, A, for a font with a name in the code page of an old computer, then without a name
+		checkName("Caf\u00E9", [1, 0, 4, 0x43, 0x61, 0x66, 0xE9, 0, 65]);
+		checkName("", [1, 0, 0, 0, 65]);
+	}
+
+	private static function checkName(expected:String, values:Array<Int>):Void
+	{
+		var data = new SWFData();
+		data.writeBytes(RawTag.createBytes(values));
+		data.writeUI16(0x4242);
+		data.position = 0;
+		var parsed = new TagDefineFontInfo();
+		parsed.parse(data, values.length, 5);
+		Assert.equals(expected, parsed.fontName);
+		Assert.same([65], parsed.codeTable);
+	}
+
 	private static function check(info:TagDefineFontInfo, parsed:TagDefineFontInfo):Void
 	{
 		var data = new SWFData();

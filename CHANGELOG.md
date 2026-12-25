@@ -57,6 +57,7 @@
 * Fixed `DefineShape` shapes with 255 or more styles failing to parse
 * Fixed the tags of files protected with SWF Encrypt ending at its signature, so that nothing was exported
 * Fixed one tag that cannot be read stopping a SWF file from loading or being exported, it is now left out with a warning
+* Fixed text and font names of SWF files for Flash Player 5 and older, which are not UTF-8, making the exporters fail or losing their accented letters and quotes
 
 
 3.4.0 (11/11/2025)

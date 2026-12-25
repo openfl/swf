@@ -36,16 +36,7 @@ class TagDefineFontInfo implements ITag
 		var start:Int = data.position;
 		fontId = data.readUI16();
 
-		var fontNameLen:Int = data.readUI8();
-		var fontNameRaw:ByteArray = new ByteArray();
-		data.readBytes(fontNameRaw, 2, fontNameLen);
-		if (fontNameRaw[fontNameRaw.length - 1] == 0)
-		{
-			fontNameLen--;
-		}
-		fontNameRaw.writeShort(fontNameLen);
-		fontNameRaw.position = 0;
-		fontName = fontNameRaw.readUTF();
+		fontName = data.readText(data.readUI8());
 
 		var flags:Int = data.readUI8();
 		smallText = ((flags & 0x20) != 0);

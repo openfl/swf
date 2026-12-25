@@ -62,6 +62,24 @@ class TagDefineFont2Test extends Test
 		Assert.equals("Test", parsed.fontName);
 	}
 
+	public function testNames():Void
+	{
+		// with a null at the end, without a name, and in the code page of an old computer
+		checkName("Test", [0x54, 0x65, 0x73, 0x74, 0]);
+		checkName("", []);
+		checkName("Caf\u00E9", [0x43, 0x61, 0x66, 0xE9]);
+	}
+
+	private static function checkName(expected:String, name:Array<Int>):Void
+	{
+		var data = createFontWithoutGlyphs(true, name);
+		var parsed = new TagDefineFont3();
+		var end = parse(data, parsed);
+		Assert.equals(end, data.position);
+		Assert.equals(expected, parsed.fontName);
+		Assert.equals(1000, parsed.ascent);
+	}
+
 	private static function parse(data:SWFData, font:TagDefineFont2):Int
 	{
 		data.position = 0;
@@ -71,14 +89,18 @@ class TagDefineFont2Test extends Test
 		return end;
 	}
 
-	private static function createFontWithoutGlyphs(hasLayout:Bool):SWFData
+	private static function createFontWithoutGlyphs(hasLayout:Bool, name:Array<Int> = null):SWFData
 	{
+		if (name == null) name = [0x54, 0x65, 0x73, 0x74];
 		var body = new SWFData();
 		body.writeUI16(1);
 		body.writeUI8(hasLayout ? 0x84 : 0x04);
 		body.writeLANGCODE(0);
-		body.writeUI8(4);
-		body.writeUTFBytes("Test");
+		body.writeUI8(name.length);
+		for (value in name)
+		{
+			body.writeUI8(value);
+		}
 		body.writeUI16(0);
 		body.writeUI16(4); // CodeTableOffset
 		if (hasLayout)

@@ -1,5 +1,7 @@
 package swf;
 
+import haxe.io.Bytes;
+import haxe.io.BytesBuffer;
 import openfl.errors.Error;
 import openfl.utils.ByteArray;
 import openfl.utils.CompressionAlgorithm;
@@ -53,6 +55,13 @@ import swf.utils.BitArray;
 @:forward abstract SWFData(BitArray) from BitArray to BitArray
 {
 	public static inline var FLOAT16_EXPONENT_BASE:Float = 15;
+
+	// The characters 0x80 to 0x9F of Windows-1252, all others have the same code in Unicode
+	private static var WINDOWS_1252:Array<Int> = [
+		0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+		0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178
+	];
+
 	#if flash
 	public static var MIN_FLOAT_VALUE:Float = untyped __global__["Number"].MIN_VALUE;
 	public static var MAX_FLOAT_VALUE:Float = untyped __global__["Number"].MAX_VALUE;
@@ -352,13 +361,78 @@ import swf.utils.BitArray;
 		var index:Int = this.position;
 		while (this.get(index++) > 0) {}
 		this.resetBitsPending();
-		#if (neko || cpp) // TODO: Check for other targets that might require this
-		var result = this.readUTFBytes(index - this.position - 1);
+		var result = readText(index - this.position - 1);
 		this.position++;
 		return result;
-		#else
-		return this.readUTFBytes(index - this.position);
-		#end
+	}
+
+	/**
+		Reads text that is `length` bytes long, or shorter if it has a null in it. Files for
+		Flash Player 5 and older have text in the code page of the computer that wrote them,
+		so what is not UTF-8 is read as Windows-1252, the most common one.
+	**/
+	public function readText(length:Int):String
+	{
+		var bytes = Bytes.alloc(length);
+		for (i in 0...length)
+		{
+			bytes.set(i, this.readUnsignedByte());
+		}
+
+		var textLength:Int = 0;
+		while (textLength < length && bytes.get(textLength) != 0)
+		{
+			textLength++;
+		}
+		if (isUTF8(bytes, textLength)) return bytes.getString(0, textLength);
+
+		var text = new BytesBuffer();
+		for (i in 0...textLength)
+		{
+			var code = bytes.get(i);
+			if (code >= 0x80 && code < 0xA0) code = WINDOWS_1252[code - 0x80];
+
+			if (code < 0x80)
+			{
+				text.addByte(code);
+			}
+			else if (code < 0x800)
+			{
+				text.addByte(0xC0 | (code >> 6));
+				text.addByte(0x80 | (code & 0x3F));
+			}
+			else
+			{
+				text.addByte(0xE0 | (code >> 12));
+				text.addByte(0x80 | ((code >> 6) & 0x3F));
+				text.addByte(0x80 | (code & 0x3F));
+			}
+		}
+		return text.getBytes().toString();
+	}
+
+	private static function isUTF8(bytes:Bytes, length:Int):Bool
+	{
+		var i = 0;
+		while (i < length)
+		{
+			var code = bytes.get(i++);
+			if (code < 0x80) continue;
+
+			// how many bytes have to follow, and the lowest and highest the first of them can be
+			var following = code < 0xE0 ? 1 : (code < 0xF0 ? 2 : 3);
+			var lowest = code == 0xE0 ? 0xA0 : (code == 0xF0 ? 0x90 : 0x80);
+			var highest = code == 0xED ? 0x9F : (code == 0xF4 ? 0x8F : 0xBF);
+			if (code < 0xC2 || code > 0xF4 || i + following > length) return false;
+			for (j in 0...following)
+			{
+				var next = bytes.get(i++);
+				if (next < lowest || next > highest) return false;
+				lowest = 0x80;
+				highest = 0xBF;
+			}
+		}
+		return true;
 	}
 
 	public function writeSTRING(value:String):Void

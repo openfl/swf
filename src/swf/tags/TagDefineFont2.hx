@@ -55,16 +55,7 @@ class TagDefineFont2 extends TagDefineFont implements IDefinitionTag
 		italic = ((flags & 0x02) != 0);
 		bold = ((flags & 0x01) != 0);
 		languageCode = data.readLANGCODE();
-		var fontNameLen:Int = data.readUI8();
-		var fontNameRaw:ByteArray = new ByteArray();
-		data.readBytes(fontNameRaw, 2, fontNameLen);
-		if (fontNameRaw[fontNameRaw.length - 1] == 0)
-		{
-			fontNameLen--;
-		}
-		fontNameRaw.writeShort(fontNameLen);
-		fontNameRaw.position = 0;
-		fontName = fontNameRaw.readUTF();
+		fontName = data.readText(data.readUI8());
 
 		var i:Int;
 		var numGlyphs:Int = data.readUI16();
