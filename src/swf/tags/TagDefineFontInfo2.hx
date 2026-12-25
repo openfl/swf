@@ -19,7 +19,6 @@ class TagDefineFontInfo2 extends TagDefineFontInfo implements ITag
 	override private function parseLangCode(data:SWFData):Void
 	{
 		langCode = data.readUI8();
-		langCodeLength = 1;
 	}
 
 	override private function publishLangCode(data:SWFData):Void
