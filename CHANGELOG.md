@@ -56,6 +56,7 @@
 * Fixed `getCharacter()` returning the first tag of the file on C++ when there is no such character
 * Fixed `DefineShape` shapes with 255 or more styles failing to parse
 * Fixed the tags of files protected with SWF Encrypt ending at its signature, so that nothing was exported
+* Fixed one tag that cannot be read stopping a SWF file from loading or being exported, it is now left out with a warning
 
 
 3.4.0 (11/11/2025)

@@ -16,6 +16,7 @@ import swf.tags.TagShowFrame;
 import sys.io.File;
 import tests.FontBuilder;
 import tests.MorphShapeTest;
+import tests.RawTag;
 import tests.SWFBuilder;
 import tests.ShapeBuilder;
 import utest.Assert;
@@ -180,6 +181,38 @@ class RoundTripTest extends Test
 			Assert.equals("100x75 at 0 | 100x75 at 0 | 100x75 at 0 | 100x75 at 0", describe(clip));
 			var texts = [for (i in 0...clip.numChildren) cast(clip.getChildAt(i), StaticText).text];
 			Assert.same(["BA", "", "BA", "BA"], texts);
+
+			library.unload();
+			async.done();
+		}).onError(function(error)
+		{
+			Assert.fail("Could not load the exported library: " + error);
+			async.done();
+		});
+	}
+
+	/** A shape that cannot be read, here for its unknown kind of fill, is not there. Everything else is. **/
+	public function testUnreadableShape(async:Async):Void
+	{
+		var sprite = new TagDefineSprite();
+		sprite.characterId = 10;
+		sprite.frameCount = 1;
+		for (tag in [place(1, 1), place(2, 2), new TagShowFrame(), new TagEnd()])
+		{
+			sprite.tags.push(tag);
+		}
+
+		var path = AnimateLibraryExporterTest.tempPath("unreadable-shape.zip");
+		new AnimateLibraryExporter(new SWFBuilder()
+			.add(new RawTag(TagDefineShape.TYPE, RawTag.createBytes([1, 0, 0, 1, 99, 0, 0, 0, 0, 0, 0])))
+			.add(square(2, 400, 0xFF0000))
+			.add(sprite)
+			.link(10, "BrokenClip")
+			.parse(), path);
+
+		AnimateLibrary.loadFromBytes(File.getBytes(path)).onComplete(function(library)
+		{
+			Assert.equals("20x20 at 0", describe(library.getMovieClip("BrokenClip")));
 
 			library.unload();
 			async.done();

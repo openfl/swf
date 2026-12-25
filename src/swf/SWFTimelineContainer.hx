@@ -46,6 +46,7 @@ import swf.tags.TagSoundStreamBlock;
 import swf.tags.TagSoundStreamHead;
 import swf.tags.TagSoundStreamHead2;
 import swf.tags.TagSymbolClass;
+import swf.tags.TagUnknown;
 import swf.timeline.Frame;
 import swf.timeline.FrameObject;
 import swf.timeline.Layer;
@@ -296,7 +297,10 @@ class SWFTimelineContainer extends SWFEventDispatcher
 			// Corrupted SWF, possible SWF exploit, or obfuscated SWF.
 			// TODO: register errors and warnings
 			trace("WARNING: parse error: " + e.message + ", Tag: " + tag.name + ", Index: " + tags.length);
-			throw(e);
+			// Leave the tag out and go on after it. Its bytes are kept, for publishing.
+			tag = new TagUnknown(tagHeader.type);
+			data.resetBitsPending();
+			data.position = pos + tagHeader.tagLength;
 		}
 		// Register tag
 		tags.push(tag);
