@@ -50,6 +50,7 @@
 * Fixed static text missing its letters in exported SWF files when its font uses the older `DefineFont` tag
 * Fixed static text with `DefineFont2` fonts being drawn 20 times too small, and the ascent and descent of these fonts being exported 20 times too small
 * Fixed exported SWF files missing the glyphs of fonts that dynamic text uses, except those that static text uses too
+* Fixed `DefineBitsJPEG2`, `DefineBitsJPEG3` and `DefineBitsJPEG4` images that are stored in two parts being cut off after the first one in SWF 8 and newer files, which could also make the exporters fail
 
 
 3.4.0 (11/11/2025)

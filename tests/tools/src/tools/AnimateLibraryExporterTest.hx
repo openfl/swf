@@ -4,7 +4,9 @@ import haxe.Json;
 import haxe.io.Bytes;
 import haxe.zip.Reader;
 import hxp.Path;
+import lime.graphics.Image;
 import lime.tools.Asset;
+import openfl.display.BitmapData;
 import openfl.utils.ByteArray;
 import swf.SWFRoot;
 import swf.data.consts.SoundCompression;
@@ -12,13 +14,16 @@ import swf.data.consts.SoundRate;
 import swf.data.consts.SoundSize;
 import swf.data.consts.SoundType;
 import swf.exporters.AnimateLibraryExporter;
+import swf.tags.TagDefineBitsJPEG3;
 import swf.tags.TagDefineShape;
 import swf.tags.TagDefineSound;
 import sys.FileSystem;
 import sys.io.File;
 import tests.FontBuilder;
+import tests.JPEGBuilder;
 import tests.SWFBuilder;
 import tests.ShapeBuilder;
+import tests.TagDefineBitsTest;
 import tests.TagDefineSpriteTest;
 import utest.Assert;
 import utest.Test;
@@ -173,6 +178,29 @@ class AnimateLibraryExporterTest extends Test
 		Assert.isTrue(exporter.libraryData.symbols.exists(4));
 		Assert.isFalse(exporter.libraryData.symbols.exists(1));
 		Assert.isFalse(exporter.libraryData.symbols.exists(3));
+	}
+
+	/** An image with alpha that is in two parts used to end the export, since its first part has no picture **/
+	public function testJPEG3InTwoParts():Void
+	{
+		var tag = new TagDefineBitsJPEG3();
+		tag.characterId = 1;
+		tag.bitmapData.writeBytes(JPEGBuilder.createTwoParts());
+		var alpha = new ByteArray();
+		for (i in 0...16 * 8)
+		{
+			alpha.writeByte(i);
+		}
+		alpha.compress();
+		tag.bitmapAlphaData.writeBytes(alpha);
+
+		var path = tempPath("two-parts.zip");
+		export(new SWFBuilder().add(tag).link(1, "Picture").parse(), path);
+		var entries = readZip(path);
+		TagDefineBitsTest.checkPixels(BitmapData.fromImage(Image.fromBytes(entries.get("symbols/1.jpg"))));
+		var mask = Image.fromBytes(entries.get("symbols/1a.png"));
+		Assert.equals(16, mask.width);
+		Assert.equals(8, mask.height);
 	}
 
 	public function testLineGradientStyleIsSerialized():Void

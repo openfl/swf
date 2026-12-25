@@ -81,6 +81,53 @@ class TagDefineBits implements IDefinitionTag
 		onCompleteCallback(bitmapData);
 	}
 
+	/**
+		A JPEG image in a SWF file may be in parts, each with a start and an end marker: one with
+		the tables and one with the picture, or an empty one in front. Decoders stop at the first
+		end marker, so an end with a start behind it is left out here.
+	**/
+	public static function joinParts(data:ByteArray):ByteArray
+	{
+		var length:Int = data.length;
+		var joined = new ByteArray();
+		var partStart:Int = 0;
+		var i:Int = 0;
+		while (i + 3 < length && data[i] == 0xFF)
+		{
+			var marker:Int = data[i + 1];
+			if (marker == 0xD9)
+			{
+				if (data[i + 2] != 0xFF || data[i + 3] != 0xD8) break;
+				if (i > partStart) joined.writeBytes(data, partStart, i - partStart);
+				i += 4;
+				partStart = i;
+			}
+			else if (marker == 0xD8)
+			{
+				i += 2;
+			}
+			else if (marker == 0xFF)
+			{
+				// any number of these may be in front of a marker
+				i++;
+			}
+			else if (marker == 0xDA)
+			{
+				// the picture itself, which only ends with the file
+				break;
+			}
+			else
+			{
+				i += 2 + (data[i + 2] << 8 | data[i + 3]);
+			}
+		}
+
+		if (partStart == 0) return data;
+		joined.writeBytes(data, partStart, length - partStart);
+		joined.position = 0;
+		return joined;
+	}
+
 	public function toString(indent:Int = 0):String
 	{
 		return Tag.toStringCommon(type, name, indent) + "ID: " + characterId + ", " + "BitmapLength: " + bitmapData.length;
