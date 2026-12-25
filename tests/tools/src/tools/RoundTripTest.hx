@@ -153,15 +153,17 @@ class RoundTripTest extends Test
 
 	public function testStaticTextRoundTrip(async:Async):Void
 	{
-		// the oldest kind of font, with the tag that names its characters and without
+		// the oldest kind of font with the tag that names its characters and without, then the newer ones
 		var sprite = new TagDefineSprite();
 		sprite.characterId = 10;
 		sprite.frameCount = 1;
 		var builder = new SWFBuilder()
 			.add(FontBuilder.createFont(1, "AB"))
 			.add(FontBuilder.createFontInfo2(1, "AB"))
-			.add(FontBuilder.createFont(2, "AB"));
-		for (font in 1...3)
+			.add(FontBuilder.createFont(2, "AB"))
+			.add(FontBuilder.createFont2(3, "AB"))
+			.add(FontBuilder.createFont3(4, "AB"));
+		for (font in 1...5)
 		{
 			builder.add(FontBuilder.createText(20 + font, font, [1, 0]));
 			sprite.tags.push(place(font, 20 + font));
@@ -175,9 +177,9 @@ class RoundTripTest extends Test
 		AnimateLibrary.loadFromBytes(File.getBytes(path)).onComplete(function(library)
 		{
 			var clip = library.getMovieClip("TextClip");
-			Assert.equals("100x75 at 0 | 100x75 at 0", describe(clip));
+			Assert.equals("100x75 at 0 | 100x75 at 0 | 100x75 at 0 | 100x75 at 0", describe(clip));
 			var texts = [for (i in 0...clip.numChildren) cast(clip.getChildAt(i), StaticText).text];
-			Assert.same(["BA", ""], texts);
+			Assert.same(["BA", "", "BA", "BA"], texts);
 
 			library.unload();
 			async.done();

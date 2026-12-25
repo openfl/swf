@@ -396,14 +396,16 @@ class SWFLiteExporter
 			//
 			// }
 
+			// Exported outlines and metrics have the units of DefineFont3, 20480 to the em
+			var scale = Std.int(20 / defineFont.unitDivisor);
 			symbol.advances = new Array<Int>();
 			// symbol.advances = cast defineFont.fontAdvanceTable.copy ();
-			symbol.ascent = defineFont.ascent;
+			symbol.ascent = defineFont.ascent * scale;
 			symbol.bold = defineFont.bold;
 			symbol.codes = defineFont.codeTable.copy();
-			symbol.descent = defineFont.descent;
+			symbol.descent = defineFont.descent * scale;
 			symbol.italic = defineFont.italic;
-			symbol.leading = defineFont.leading;
+			symbol.leading = defineFont.leading * scale;
 			symbol.name = defineFont.fontName;
 
 			swfLite.symbols.set(symbol.id, symbol);
@@ -442,11 +444,14 @@ class SWFLiteExporter
 		var handler = new ShapeCommandExporter(data);
 		defineFont.export(handler, index);
 		font.glyphs[index] = handler.commands;
-		// Only the newer fonts have a layout
+		// Only the newer fonts have a layout, and not all of them
 		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (defineFont, TagDefineFont2))
 		{
 			var advances = cast(defineFont, TagDefineFont2).fontAdvanceTable;
-			font.advances[index] = advances[index];
+			if (index < advances.length)
+			{
+				font.advances[index] = advances[index] * Std.int(20 / defineFont.unitDivisor);
+			}
 		}
 	}
 

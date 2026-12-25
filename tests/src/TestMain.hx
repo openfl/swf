@@ -30,6 +30,7 @@ class TestMain extends Sprite
 		#if !flash
 		runner.addCase(new tests.SWFLiteExporterTest());
 		#end
+		runner.addCase(new tests.StaticTextTest());
 		runner.addCase(new tests.TagDefineFont2Test());
 		runner.addCase(new tests.TagDefineFontInfoTest());
 		runner.addCase(new tests.TagDefineSpriteTest());

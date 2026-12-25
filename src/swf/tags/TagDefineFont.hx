@@ -17,7 +17,11 @@ class TagDefineFont implements IDefinitionTag
 	public var characterId:Int;
 	public var glyphShapeTable(default, null):Array<SWFShape>;
 
-	private static var unitDivisor:Int = 1;
+	/**
+		How many units of the font make one unit of an exported outline, which has 1024
+		to the em. Only DefineFont3 has finer units.
+	**/
+	public var unitDivisor(default, null):Int;
 
 	public function new()
 	{
@@ -26,6 +30,7 @@ class TagDefineFont implements IDefinitionTag
 		version = 1;
 		level = 1;
 		glyphShapeTable = new Array<SWFShape>();
+		unitDivisor = 1;
 	}
 
 	public function parse(data:SWFData, length:Int, version:Int, async:Bool = false):Void

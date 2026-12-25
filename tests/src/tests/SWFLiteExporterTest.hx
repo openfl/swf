@@ -62,6 +62,25 @@ class SWFLiteExporterTest extends Test
 		Assert.same([], font.codes);
 	}
 
+	public function testStaticTextOfDefineFont2():Void
+	{
+		checkMetrics(checkStaticText(FontBuilder.createFont2(1, "AB"), null, "BA"));
+	}
+
+	public function testStaticTextOfDefineFont3():Void
+	{
+		checkMetrics(checkStaticText(FontBuilder.createFont3(1, "AB"), null, "BA"));
+	}
+
+	private static function checkMetrics(font:FontSymbol):Void
+	{
+		// in the units of DefineFont3, 20480 to the em, whatever kind the font is
+		Assert.equals(15360, font.ascent);
+		Assert.equals(5120, font.descent);
+		Assert.equals(2560, font.leading);
+		Assert.same([10240, 10240], font.advances);
+	}
+
 	private static function checkStaticText(font:TagDefineFont, info:ITag, expectedText:String):FontSymbol
 	{
 		var builder = new SWFBuilder().add(font);

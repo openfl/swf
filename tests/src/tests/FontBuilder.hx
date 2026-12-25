@@ -6,6 +6,8 @@ import swf.data.SWFRectangle;
 import swf.data.SWFShape;
 import swf.data.SWFTextRecord;
 import swf.tags.TagDefineFont;
+import swf.tags.TagDefineFont2;
+import swf.tags.TagDefineFont3;
 import swf.tags.TagDefineFontInfo;
 import swf.tags.TagDefineFontInfo2;
 import swf.tags.TagDefineText;
@@ -25,6 +27,16 @@ class FontBuilder
 		font.characterId = characterId;
 		addGlyphs(font, letters, 1024);
 		return font;
+	}
+
+	public static function createFont2(characterId:Int, letters:String):TagDefineFont2
+	{
+		return fillFont(new TagDefineFont2(), characterId, letters, 1024);
+	}
+
+	public static function createFont3(characterId:Int, letters:String):TagDefineFont3
+	{
+		return fillFont(new TagDefineFont3(), characterId, letters, 20480);
 	}
 
 	public static function createFontInfo(fontId:Int, letters:String, wideCodes:Bool = false):TagDefineFontInfo
@@ -60,6 +72,27 @@ class FontBuilder
 		text.textMatrix = new SWFMatrix();
 		text.records.push(record);
 		return text;
+	}
+
+	private static function fillFont<T:TagDefineFont2>(font:T, characterId:Int, letters:String, em:Int):T
+	{
+		font.characterId = characterId;
+		font.fontName = "Test";
+		font.languageCode = 0;
+		font.hasLayout = true;
+		font.shiftJIS = font.smallText = font.ansi = font.wideOffsets = font.italic = font.bold = false;
+		font.wideCodes = true;
+		font.ascent = Std.int(em * 3 / 4);
+		font.descent = Std.int(em / 4);
+		font.leading = Std.int(em / 8);
+		addGlyphs(font, letters, em);
+		for (i in 0...letters.length)
+		{
+			font.codeTable.push(letters.charCodeAt(i));
+			font.fontAdvanceTable.push(Std.int(em / 2));
+			font.fontBoundsTable.push(createRectangle());
+		}
+		return font;
 	}
 
 	private static function fillFontInfo<T:TagDefineFontInfo>(info:T, fontId:Int, letters:String, wideCodes:Bool):T

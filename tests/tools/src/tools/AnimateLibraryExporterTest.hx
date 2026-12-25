@@ -105,6 +105,37 @@ class AnimateLibraryExporterTest extends Test
 		Assert.isTrue(font.italic);
 	}
 
+	public function testFontsAreInTheSameUnits():Void
+	{
+		// DefineFont and DefineFont2 have 1024 units to the em, DefineFont3 has 20480
+		var exporter = export(new SWFBuilder()
+			.add(FontBuilder.createFont(1, "A"))
+			.add(FontBuilder.createText(11, 1, [0]))
+			.add(FontBuilder.createFont2(2, "A"))
+			.add(FontBuilder.createText(12, 2, [0]))
+			.add(FontBuilder.createFont3(3, "A"))
+			.add(FontBuilder.createText(13, 3, [0]))
+			.link(11, "Static")
+			.link(12, "Static2")
+			.link(13, "Static3")
+			.parse());
+		var font3 = exporter.libraryData.symbols.get(3);
+		var glyph:Array<Dynamic> = font3.glyphs[0];
+		Assert.isTrue(glyph.indexOf(-15360) > -1);
+		Assert.same(font3.glyphs, exporter.libraryData.symbols.get(1).glyphs);
+
+		var font2 = exporter.libraryData.symbols.get(2);
+		Assert.same(font3.glyphs, font2.glyphs);
+		Assert.same([10240], font2.advances);
+		Assert.equals(15360, font2.ascent);
+		Assert.equals(5120, font2.descent);
+		Assert.equals(2560, font2.leading);
+		Assert.same([10240], font3.advances);
+		Assert.equals(15360, font3.ascent);
+		Assert.equals(5120, font3.descent);
+		Assert.equals(2560, font3.leading);
+	}
+
 	public function testLineGradientStyleIsSerialized():Void
 	{
 		var tag = new TagDefineShape();

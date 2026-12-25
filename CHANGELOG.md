@@ -48,6 +48,7 @@
 * Fixed the command-line tools keeping every SWF file they process in memory
 * Fixed `DefineFontInfo` tags with 16-bit character codes, or a null at the end of the font name, being read past their end
 * Fixed static text missing its letters in exported SWF files when its font uses the older `DefineFont` tag
+* Fixed static text with `DefineFont2` fonts being drawn 20 times too small, and the ascent and descent of these fonts being exported 20 times too small
 
 
 3.4.0 (11/11/2025)

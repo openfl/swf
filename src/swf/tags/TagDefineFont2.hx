@@ -76,7 +76,7 @@ class TagDefineFont2 extends TagDefineFont implements IDefinitionTag
 			data.skipBytes(wideOffsets ? 4 : 2);
 			for (i in 0...numGlyphs)
 			{
-				glyphShapeTable.push(data.readSHAPE());
+				glyphShapeTable.push(data.readSHAPE(unitDivisor));
 			}
 			for (i in 0...numGlyphs)
 			{
