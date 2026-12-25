@@ -180,6 +180,25 @@ class AnimateLibraryExporterTest extends Test
 		Assert.isFalse(exporter.libraryData.symbols.exists(3));
 	}
 
+	public function testEditTextOfDefineFont():Void
+	{
+		// dynamic text with the oldest kind of font, with and without the tag that names it, and without a font
+		var exporter = export(new SWFBuilder()
+			.add(FontBuilder.createFont(1, "AB"))
+			.add(FontBuilder.createFontInfo2(1, "AB"))
+			.add(FontBuilder.createEditText(2, 1, false))
+			.add(FontBuilder.createFont(3, "AB"))
+			.add(FontBuilder.createEditText(4, 3))
+			.add(FontBuilder.createEditText(5, 99))
+			.link(2, "Named")
+			.link(4, "Unnamed")
+			.link(5, "Missing")
+			.parse());
+		Assert.equals("Test", exporter.libraryData.symbols.get(2).fontName);
+		Assert.isNull(exporter.libraryData.symbols.get(4).fontName);
+		Assert.isNull(exporter.libraryData.symbols.get(5).fontName);
+	}
+
 	/** Every DefineBits image needs the tables that they share, an exported file has to have them inside **/
 	public function testDefineBitsHaveTheirTables():Void
 	{

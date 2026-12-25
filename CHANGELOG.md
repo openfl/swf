@@ -52,6 +52,8 @@
 * Fixed exported SWF files missing the glyphs of fonts that dynamic text uses, except those that static text uses too
 * Fixed `DefineBitsJPEG2`, `DefineBitsJPEG3` and `DefineBitsJPEG4` images that are stored in two parts being cut off after the first one in SWF 8 and newer files, which could also make the exporters fail
 * Fixed `DefineBits` images being exported without the tables of the `JPEGTables` tag, so that no decoder could open them
+* Fixed the exporters failing with a "Class cast error" when dynamic text uses the older `DefineFont` tag, or a font that is not in the file
+* Fixed `getCharacter()` returning the first tag of the file on C++ when there is no such character
 
 
 3.4.0 (11/11/2025)

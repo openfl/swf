@@ -5,6 +5,7 @@ import swf.data.consts.SoundCompression;
 import swf.data.consts.SoundRate;
 import swf.data.consts.SoundSize;
 import swf.exporters.SWFLiteExporter;
+import swf.exporters.swflite.DynamicTextSymbol;
 import swf.exporters.swflite.FontSymbol;
 import swf.exporters.swflite.StaticTextSymbol;
 import swf.tags.ITag;
@@ -13,6 +14,7 @@ import swf.tags.TagDefineSound;
 import utest.Assert;
 import utest.Test;
 
+@:access(swf.exporters.swflite.DynamicTextSymbol)
 @:access(swf.exporters.swflite.StaticTextSymbol)
 class SWFLiteExporterTest extends Test
 {
@@ -114,6 +116,30 @@ class SWFLiteExporterTest extends Test
 		Assert.isTrue(exporter.swfLite.symbols.exists(4));
 		Assert.isFalse(exporter.swfLite.symbols.exists(1));
 		Assert.isFalse(exporter.swfLite.symbols.exists(3));
+	}
+
+	public function testEditTextOfDefineFont():Void
+	{
+		// dynamic text with the oldest kind of font, with and without the tag that names it, and without a font
+		var exporter = new SWFLiteExporter(new SWFBuilder()
+			.add(FontBuilder.createFont(1, "AB"))
+			.add(FontBuilder.createFontInfo2(1, "AB"))
+			.add(FontBuilder.createEditText(2, 1, false))
+			.add(FontBuilder.createFont(3, "AB"))
+			.add(FontBuilder.createEditText(4, 3))
+			.add(FontBuilder.createEditText(5, 99))
+			.link(2, "Named")
+			.link(4, "Unnamed")
+			.link(5, "Missing")
+			.parse());
+		var names = [];
+		for (id in [2, 4, 5])
+		{
+			var symbol:DynamicTextSymbol = cast exporter.swfLite.symbols.get(id);
+			names.push(symbol.fontName);
+			Assert.notNull(symbol.__createObject(exporter.swfLite));
+		}
+		Assert.same(["Test", null, null], names);
 	}
 
 	public function testDefineBitsHaveTheirTables():Void

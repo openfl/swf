@@ -24,6 +24,7 @@ import swf.tags.IDefinitionTag;
 import swf.tags.IDisplayListTag;
 import swf.tags.ITag;
 import swf.tags.TagDefineBits;
+import swf.tags.TagDefineFont2;
 import swf.tags.TagDefineFontInfo;
 import swf.tags.TagDefineMorphShape;
 import swf.tags.TagDefineScalingGrid;
@@ -140,6 +141,8 @@ class SWFTimelineContainer extends SWFEventDispatcher
 
 	public function getCharacter(characterId:Int):IDefinitionTag
 	{
+		// on C++ the index of a character that is not there would be 0
+		if (!rootTimelineContainer.dictionary.exists(characterId)) return null;
 		var tagIndex:Int = rootTimelineContainer.dictionary.get(characterId);
 
 		if (tagIndex >= 0 && tagIndex < rootTimelineContainer.tags.length)
@@ -164,6 +167,18 @@ class SWFTimelineContainer extends SWFEventDispatcher
 			}
 		}
 		return null;
+	}
+
+	/** The name of a font of any kind, or `null` if the file has no name or no font for it. **/
+	public function getFontName(fontId:Int):String
+	{
+		var font = getCharacter(fontId);
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (font, TagDefineFont2))
+		{
+			return cast(font, TagDefineFont2).fontName;
+		}
+		var fontInfo = getFontInfo(fontId);
+		return fontInfo != null ? fontInfo.fontName : null;
 	}
 
 	public function getScalingGrid(characterId:Int):TagDefineScalingGrid

@@ -792,7 +792,7 @@ class SWFLiteExporter
 			}
 
 			symbol.fontID = tag.fontId;
-			symbol.fontName = cast(font, TagDefineFont2).fontName;
+			symbol.fontName = data.getFontName(tag.fontId);
 		}
 
 		// shared fonts

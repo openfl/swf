@@ -1111,7 +1111,7 @@ class AnimateLibraryExporter
 			}
 
 			symbol.fontID = tag.fontId;
-			symbol.fontName = cast(font, TagDefineFont2).fontName;
+			symbol.fontName = swfData.getFontName(tag.fontId);
 		}
 
 		// shared fonts

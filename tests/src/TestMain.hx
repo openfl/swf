@@ -30,6 +30,7 @@ class TestMain extends Sprite
 		#if !flash
 		runner.addCase(new tests.SWFLiteExporterTest());
 		#end
+		runner.addCase(new tests.SWFTimelineContainerTest());
 		runner.addCase(new tests.StaticTextTest());
 		runner.addCase(new tests.TagDefineBitsTest());
 		runner.addCase(new tests.TagDefineFont2Test());
