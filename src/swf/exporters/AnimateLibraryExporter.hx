@@ -431,7 +431,7 @@ class AnimateLibraryExporter
 		{
 			var data:TagDefineBits = cast tag;
 
-			byteArray = data.bitmapData;
+			byteArray = data.getImageData();
 			type = BitmapType.JPEG;
 		}
 

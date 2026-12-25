@@ -180,6 +180,24 @@ class AnimateLibraryExporterTest extends Test
 		Assert.isFalse(exporter.libraryData.symbols.exists(3));
 	}
 
+	/** Every DefineBits image needs the tables that they share, an exported file has to have them inside **/
+	public function testDefineBitsHaveTheirTables():Void
+	{
+		var path = tempPath("bits.zip");
+		export(new SWFBuilder()
+			.add(TagDefineBitsTest.createTables(JPEGBuilder.createTables()))
+			.add(TagDefineBitsTest.createBits(1, JPEGBuilder.createPicture()))
+			.add(TagDefineBitsTest.createBits(2, JPEGBuilder.createPicture()))
+			.link(1, "Picture")
+			.link(2, "Picture2")
+			.parse(), path);
+		var entries = readZip(path);
+		for (id in 1...3)
+		{
+			TagDefineBitsTest.checkPixels(BitmapData.fromImage(Image.fromBytes(entries.get("symbols/" + id + ".jpg"))));
+		}
+	}
+
 	/** An image with alpha that is in two parts used to end the export, since its first part has no picture **/
 	public function testJPEG3InTwoParts():Void
 	{

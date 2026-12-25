@@ -20,6 +20,9 @@ class TagDefineBits implements IDefinitionTag
 	public var bitmapData(default, null):ByteArray;
 	public var instance:BitmapData;
 
+	/** The tag with the tables that every `DefineBits` image of the file shares, or `null` **/
+	public var jpegTables:TagJPEGTables;
+
 	public function new()
 	{
 		type = TYPE;
@@ -54,6 +57,7 @@ class TagDefineBits implements IDefinitionTag
 		var tag:TagDefineBits = new TagDefineBits();
 		tag.characterId = characterId;
 		tag.bitmapType = bitmapType;
+		tag.jpegTables = jpegTables;
 		if (bitmapData.length > 0)
 		{
 			tag.bitmapData.writeBytes(bitmapData);
@@ -69,7 +73,7 @@ class TagDefineBits implements IDefinitionTag
 		onCompleteCallback = onComplete;
 		loader = new Loader();
 		loader.contentLoaderInfo.addEventListener(Event.COMPLETE, exportCompleteHandler);
-		loader.loadBytes(bitmapData);
+		loader.loadBytes(getImageData());
 	}
 
 	private function exportCompleteHandler(event:Event):Void
@@ -79,6 +83,20 @@ class TagDefineBits implements IDefinitionTag
 		bitmapData.draw(loader);
 		instance = bitmapData;
 		onCompleteCallback(bitmapData);
+	}
+
+	/**
+		The image as a file of its own, which a decoder can open. The data of a `DefineBits`
+		tag cannot be opened without the tables of the `JPEGTables` tag.
+	**/
+	public function getImageData():ByteArray
+	{
+		if (jpegTables == null || jpegTables.jpegTables.length == 0) return bitmapData;
+
+		var data = new ByteArray();
+		data.writeBytes(jpegTables.jpegTables);
+		data.writeBytes(bitmapData);
+		return joinParts(data);
 	}
 
 	/**

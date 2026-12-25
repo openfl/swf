@@ -23,6 +23,7 @@ import swf.factories.SWFTagFactory;
 import swf.tags.IDefinitionTag;
 import swf.tags.IDisplayListTag;
 import swf.tags.ITag;
+import swf.tags.TagDefineBits;
 import swf.tags.TagDefineFontInfo;
 import swf.tags.TagDefineMorphShape;
 import swf.tags.TagDefineScalingGrid;
@@ -454,6 +455,11 @@ class SWFTimelineContainer extends SWFEventDispatcher
 
 	private function processDefinitionTag(tag:IDefinitionTag, currentTagIndex:Int):Void
 	{
+		if (cast(tag.type, Int) == TagDefineBits.TYPE)
+		{
+			var tagDefineBits:TagDefineBits = cast tag;
+			tagDefineBits.jpegTables = rootTimelineContainer.jpegTablesTag;
+		}
 		if (tag.characterId > 0)
 		{
 			// Register definition tag in dictionary

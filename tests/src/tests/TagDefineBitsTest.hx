@@ -108,6 +108,28 @@ class TagDefineBitsTest extends Test
 		Assert.equals(expected, JPEGBuilder.toHex(reparse(tag, new TagDefineBitsJPEG2(), 10).bitmapData));
 	}
 
+	// Loading an image takes time on HTML5, and Flash has no BitmapData.fromBytes()
+	#if (!flash && !js)
+	/** The tables of these images are in a tag of their own, without them no decoder can open one **/
+	public function testRuntimeBitmapUsesTheTables():Void
+	{
+		checkBitmap(new SWFBuilder().add(createTables(JPEGBuilder.createTables())).add(createBits(1, JPEGBuilder.createPicture())));
+	}
+
+	/** An empty JPEGTables tag says that each image has its own tables **/
+	public function testRuntimeBitmapWithoutTables():Void
+	{
+		checkBitmap(new SWFBuilder().add(createTables(new ByteArray())).add(createBits(1, JPEGBuilder.createImage())));
+		checkBitmap(new SWFBuilder().add(createBits(1, JPEGBuilder.createImage())));
+	}
+
+	private static function checkBitmap(builder:SWFBuilder):Void
+	{
+		var bitmapData = new swf.runtime.Bitmap(builder.parse().getCharacter(1)).bitmapData;
+		checkPixels(bitmapData);
+	}
+	#end
+
 	public static function checkPixels(bitmapData:BitmapData):Void
 	{
 		Assert.notNull(bitmapData);
@@ -116,6 +138,19 @@ class TagDefineBitsTest extends Test
 		Assert.equals(8, bitmapData.height);
 		Assert.equals(0x000000, bitmapData.getPixel(2, 4));
 		Assert.equals(0xFFFFFF, bitmapData.getPixel(13, 4));
+	}
+
+	public static function createTables(tables:ByteArray):RawTag
+	{
+		return new RawTag(swf.tags.TagJPEGTables.TYPE, tables);
+	}
+
+	public static function createBits(characterId:Int, picture:ByteArray):TagDefineBits
+	{
+		var tag = new TagDefineBits();
+		tag.characterId = characterId;
+		tag.bitmapData.writeBytes(picture);
+		return tag;
 	}
 
 	private static function reparse<T:TagDefineBits>(tag:T, parsed:T, version:Int):T

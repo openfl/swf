@@ -116,6 +116,17 @@ class SWFLiteExporterTest extends Test
 		Assert.isFalse(exporter.swfLite.symbols.exists(3));
 	}
 
+	public function testDefineBitsHaveTheirTables():Void
+	{
+		// the tables are in a tag that every DefineBits image shares
+		var exporter = new SWFLiteExporter(new SWFBuilder()
+			.add(TagDefineBitsTest.createTables(JPEGBuilder.createTables()))
+			.add(TagDefineBitsTest.createBits(1, JPEGBuilder.createPicture()))
+			.link(1, "Picture")
+			.parse());
+		Assert.equals(JPEGBuilder.toHex(JPEGBuilder.createImage()), JPEGBuilder.toHex(exporter.bitmaps.get(1)));
+	}
+
 	private static function checkMetrics(font:FontSymbol):Void
 	{
 		// in the units of DefineFont3, 20480 to the em, whatever kind the font is
