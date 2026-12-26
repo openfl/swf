@@ -1,4 +1,4 @@
-3.5.0 (10/27/2026)
+3.5.0 (12/26/2026)
 ------------------
 
 * Added `DisplayObject.metaData` support for Animate libraries
