@@ -33,32 +33,7 @@ class TagDefineBitsJPEG3 extends TagDefineBitsJPEG2 implements IDefinitionTag
 		{
 			bitmapType = BitmapType.JPEG;
 
-			if (version < 8)
-			{
-				// Before version 8 the data might be wrapped with multiple SOI/end markers
-				var byte, lastByte = 0, i:UInt = 0;
-				while (i < bitmapData.length - 2)
-				{
-					byte = bitmapData[i];
-					if (byte == 0xD9 && lastByte == 0xFF)
-					{
-						var copy = new ByteArray();
-						bitmapData.position = 0;
-						if (i > 0)
-						{
-							bitmapData.readBytes(copy, 0, i);
-						}
-						bitmapData.position += 4;
-						bitmapData.readBytes(copy, i);
-						bitmapData = copy;
-					}
-					else
-					{
-						i++;
-					}
-					lastByte = byte;
-				}
-			}
+			bitmapData = TagDefineBits.joinParts(bitmapData);
 		}
 		else if (bitmapData[0] == 0x89 && bitmapData[1] == 0x50 && bitmapData[2] == 0x4e && bitmapData[3] == 0x47 && bitmapData[4] == 0x0d
 			&& bitmapData[5] == 0x0a && bitmapData[6] == 0x1a && bitmapData[7] == 0x0a)

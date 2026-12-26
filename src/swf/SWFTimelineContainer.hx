@@ -8,6 +8,7 @@ import format.abc.Data.Index;
 import format.abc.Data.Name;
 import format.abc.Data.Namespace;
 import format.abc.Data.OpCode;
+import swf.data.SWFByteCode;
 import swf.data.SWFFrameLabel;
 import swf.data.SWFRawTag;
 import swf.data.SWFRecordHeader;
@@ -22,10 +23,14 @@ import swf.factories.SWFTagFactory;
 import swf.tags.IDefinitionTag;
 import swf.tags.IDisplayListTag;
 import swf.tags.ITag;
+import swf.tags.TagDefineBits;
+import swf.tags.TagDefineFont2;
+import swf.tags.TagDefineFontInfo;
 import swf.tags.TagDefineMorphShape;
 import swf.tags.TagDefineScalingGrid;
 import swf.tags.TagDefineSceneAndFrameLabelData;
 import swf.tags.TagDoABC;
+import swf.tags.TagDoABCDeprecated;
 import swf.tags.TagEnd;
 import swf.tags.TagFrameLabel;
 import swf.tags.TagJPEGTables;
@@ -41,6 +46,7 @@ import swf.tags.TagSoundStreamBlock;
 import swf.tags.TagSoundStreamHead;
 import swf.tags.TagSoundStreamHead2;
 import swf.tags.TagSymbolClass;
+import swf.tags.TagUnknown;
 import swf.timeline.Frame;
 import swf.timeline.FrameObject;
 import swf.timeline.Layer;
@@ -55,6 +61,8 @@ import openfl.events.Event;
 import openfl.utils.ByteArray;
 import openfl.utils.Endian;
 
+using swf.exporters.FrameScriptParser.AVM2;
+
 // import openfl.utils.getTimer;
 class SWFTimelineContainer extends SWFEventDispatcher
 {
@@ -62,11 +70,18 @@ class SWFTimelineContainer extends SWFEventDispatcher
 	public static var TIMEOUT:Int = 50;
 	public static var AUTOBUILD_LAYERS:Bool = false;
 	public static var EXTRACT_SOUND_STREAM:Bool = true;
-	public static var scalingGrids(default, null):Map<Int, Int>;
 
 	public var tags(default, null):Array<ITag>;
 	public var tagsRaw(default, null):Array<SWFRawTag>;
 	public var dictionary(default, null):Map<Int, Int>;
+
+	/**
+		The index in the root's tags of the DefineScalingGrid of each character, kept
+		on the root as its dictionary is: as a static, the grids of every SWF parsed in
+		a process shared one map, and a character took the grid, or another tag, of a
+		character with the same id in another SWF.
+	**/
+	public var scalingGrids(default, null):Map<Int, Int>;
 	public var scenes(default, null):Array<Scene>;
 	public var frames(default, null):Array<Frame>;
 	public var layers(default, null):Array<Layer>;
@@ -78,6 +93,9 @@ class SWFTimelineContainer extends SWFEventDispatcher
 	private var hasSoundStream:Bool;
 	private var enterFrameProvider:Sprite;
 	private var eof:Bool;
+
+	// Where the tags of this container end, or -1 when they end with the data
+	private var tagsEnd:Int = -1;
 	private var _tmpData:SWFData;
 	private var _tmpVersion:Int;
 	private var _tmpTagIterator:Int = 0;
@@ -88,8 +106,16 @@ class SWFTimelineContainer extends SWFEventDispatcher
 
 	public var backgroundColor:Int;
 	public var jpegTablesTag:TagJPEGTables;
+
+	/** The byte code of each DoABC tag, in the order of the file **/
+	public var byteCodes(default, null):Array<SWFByteCode>;
+
+	/** The last DoABC tag. `byteCodes` has the byte code of every tag. **/
 	public var abcTag:TagDoABC;
+
+	/** The byte code of the last DoABC tag **/
 	public var abcData:ABCData;
+
 	public var pcode:Array<Array<{pos:Int, opr:OpCode}>>;
 	public var abcClasses(default, null):Map<Int, ClassDef>;
 
@@ -97,12 +123,12 @@ class SWFTimelineContainer extends SWFEventDispatcher
 	{
 		super();
 
-		if (scalingGrids == null) scalingGrids = new Map<Int, Int>();
-
 		backgroundColor = 0xffffff;
 		tags = new Array<ITag>();
 		tagsRaw = new Array<SWFRawTag>();
+		byteCodes = new Array<SWFByteCode>();
 		dictionary = new Map<Int, Int>();
+		scalingGrids = new Map<Int, Int>();
 		scenes = new Array<Scene>();
 		frames = new Array<Frame>();
 		layers = new Array<Layer>();
@@ -116,6 +142,8 @@ class SWFTimelineContainer extends SWFEventDispatcher
 
 	public function getCharacter(characterId:Int):IDefinitionTag
 	{
+		// on C++ the index of a character that is not there would be 0
+		if (!rootTimelineContainer.dictionary.exists(characterId)) return null;
 		var tagIndex:Int = rootTimelineContainer.dictionary.get(characterId);
 
 		if (tagIndex >= 0 && tagIndex < rootTimelineContainer.tags.length)
@@ -125,14 +153,43 @@ class SWFTimelineContainer extends SWFEventDispatcher
 		return null;
 	}
 
+	/**
+		The tag with the name and the characters of a DefineFont font, which has only
+		outlines of its own, or `null` if the file has none for it.
+	**/
+	public function getFontInfo(fontId:Int):TagDefineFontInfo
+	{
+		for (tag in rootTimelineContainer.tags)
+		{
+			if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (tag, TagDefineFontInfo))
+			{
+				var fontInfo:TagDefineFontInfo = cast tag;
+				if (fontInfo.fontId == fontId) return fontInfo;
+			}
+		}
+		return null;
+	}
+
+	/** The name of a font of any kind, or `null` if the file has no name or no font for it. **/
+	public function getFontName(fontId:Int):String
+	{
+		var font = getCharacter(fontId);
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (font, TagDefineFont2))
+		{
+			return cast(font, TagDefineFont2).fontName;
+		}
+		var fontInfo = getFontInfo(fontId);
+		return fontInfo != null ? fontInfo.fontName : null;
+	}
+
 	public function getScalingGrid(characterId:Int):TagDefineScalingGrid
 	{
 		// trace(characterId  + " getScalingGrid" );
 		// trace(scalingGrids);
 
-		if (scalingGrids.exists(characterId))
+		if (rootTimelineContainer.scalingGrids.exists(characterId))
 		{
-			return cast rootTimelineContainer.tags[scalingGrids.get(characterId)];
+			return cast rootTimelineContainer.tags[rootTimelineContainer.scalingGrids.get(characterId)];
 		}
 		return null;
 	}
@@ -190,6 +247,7 @@ class SWFTimelineContainer extends SWFEventDispatcher
 		frames = new Array<Frame>();
 		layers = new Array<Layer>();
 		dictionary = new Map<Int, Int>();
+		scalingGrids = new Map<Int, Int>();
 		currentFrame = new Frame();
 		frameLabels = new Map<Int, Array<String>>();
 		frameIndexes = new Map<String, Int>();
@@ -203,6 +261,11 @@ class SWFTimelineContainer extends SWFEventDispatcher
 	private function parseTag(data:SWFData, async:Bool = false):ITag
 	{
 		var pos:Int = data.position;
+		// The tags may end without an End tag
+		if (tagsEnd >= 0 && pos >= tagsEnd)
+		{
+			return null;
+		}
 		// Bail out if eof
 		eof = (pos >= data.length);
 		if (eof)
@@ -234,7 +297,10 @@ class SWFTimelineContainer extends SWFEventDispatcher
 			// Corrupted SWF, possible SWF exploit, or obfuscated SWF.
 			// TODO: register errors and warnings
 			trace("WARNING: parse error: " + e.message + ", Tag: " + tag.name + ", Index: " + tags.length);
-			throw(e);
+			// Leave the tag out and go on after it. Its bytes are kept, for publishing.
+			tag = new TagUnknown(tagHeader.type);
+			data.resetBitsPending();
+			data.position = pos + tagHeader.tagLength;
 		}
 		// Register tag
 		tags.push(tag);
@@ -397,12 +463,22 @@ class SWFTimelineContainer extends SWFEventDispatcher
 				processScalingGridTag(cast tag, currentTagIndex);
 			// Actionscript 3
 			case TagDoABC.TYPE:
-				processAS3Tag(cast tag, currentTagIndex);
+				// Just store it for now
+				abcTag = cast tag;
+				processAS3Tag(abcTag.bytes);
+			case TagDoABCDeprecated.TYPE:
+				var deprecatedTag:TagDoABCDeprecated = cast tag;
+				processAS3Tag(deprecatedTag.bytes);
 		}
 	}
 
 	private function processDefinitionTag(tag:IDefinitionTag, currentTagIndex:Int):Void
 	{
+		if (cast(tag.type, Int) == TagDefineBits.TYPE)
+		{
+			var tagDefineBits:TagDefineBits = cast tag;
+			tagDefineBits.jpegTables = rootTimelineContainer.jpegTablesTag;
+		}
 		if (tag.characterId > 0)
 		{
 			// Register definition tag in dictionary
@@ -558,40 +634,28 @@ class SWFTimelineContainer extends SWFEventDispatcher
 
 	private function processScalingGridTag(tag:TagDefineScalingGrid, currentTagIndex:Int):Void
 	{
-		scalingGrids.set(tag.characterId, currentTagIndex);
+		rootTimelineContainer.scalingGrids.set(tag.characterId, currentTagIndex);
 	}
 
-	private function processAS3Tag(tag:TagDoABC, currentTagIndex:Int):Void
+	private function processAS3Tag(tagBytes:ByteArray):Void
 	{
-		// Just store it for now
-		abcTag = tag;
+		var byteCode = new SWFByteCode(#if flash haxe.io.Bytes.ofData(tagBytes) #else tagBytes #end);
+		byteCodes.push(byteCode);
+		abcData = byteCode.data;
+		pcode = byteCode.pcode;
+	}
 
-		// trace("ABC: " + tag.toString());
-
-		var bytes = #if flash haxe.io.Bytes.ofData(tag.bytes) #else tag.bytes #end;
-		var input = new haxe.io.BytesInput(bytes);
-		var reader = new format.abc.Reader(input);
-
-		// trace("Reading...");
-		abcData = reader.read();
-
-		pcode = new Array();
-		for (fn in abcData.functions)
+	/**
+		The byte code that defines a class, or null. When several tags define
+		it, Flash uses the first.
+	**/
+	public function getByteCodeOfClass(className:String):SWFByteCode
+	{
+		for (byteCode in byteCodes)
 		{
-			var i = new haxe.io.BytesInput(fn.code);
-			var opr = new format.abc.OpReader(i);
-			var ops = new Array();
-			while (true)
-			{
-				var op:Int;
-				try
-					op = i.readByte()
-				catch (e:haxe.io.Eof)
-					break;
-				ops.push({opr: opr.readOp(op), pos: i.position});
-			}
-			pcode.push(ops);
+			if (byteCode.data.findClassByName(className) != null) return byteCode;
 		}
+		return null;
 	}
 
 	public function buildLayers():Void

@@ -21,10 +21,10 @@ class TagEnableTelemetry implements ITag
 
 	public function parse(data:SWFData, length:Int, version:Int, async:Bool = false):Void
 	{
+		// reserved
+		data.readUI16();
 		if (length > 2)
 		{
-			data.readByte();
-			data.readByte();
 			data.readBytes(password, 0, length - 2);
 		}
 	}

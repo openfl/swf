@@ -43,6 +43,7 @@ class TagDefineFont2 extends TagDefineFont implements IDefinitionTag
 
 	override public function parse(data:SWFData, length:Int, version:Int, async:Bool = false):Void
 	{
+		var start:Int = data.position;
 		characterId = data.readUI16();
 		var flags:Int = data.readUI8();
 		hasLayout = ((flags & 0x80) != 0);
@@ -54,16 +55,7 @@ class TagDefineFont2 extends TagDefineFont implements IDefinitionTag
 		italic = ((flags & 0x02) != 0);
 		bold = ((flags & 0x01) != 0);
 		languageCode = data.readLANGCODE();
-		var fontNameLen:Int = data.readUI8();
-		var fontNameRaw:ByteArray = new ByteArray();
-		data.readBytes(fontNameRaw, 2, fontNameLen);
-		if (fontNameRaw[fontNameRaw.length - 1] == 0)
-		{
-			fontNameLen--;
-		}
-		fontNameRaw.writeShort(fontNameLen);
-		fontNameRaw.position = 0;
-		fontName = fontNameRaw.readUTF();
+		fontName = data.readText(data.readUI8());
 
 		var i:Int;
 		var numGlyphs:Int = data.readUI16();
@@ -75,11 +67,21 @@ class TagDefineFont2 extends TagDefineFont implements IDefinitionTag
 			data.skipBytes(wideOffsets ? 4 : 2);
 			for (i in 0...numGlyphs)
 			{
-				glyphShapeTable.push(data.readSHAPE());
+				glyphShapeTable.push(data.readSHAPE(unitDivisor));
 			}
 			for (i in 0...numGlyphs)
 			{
 				codeTable.push(wideCodes ? data.readUI16() : data.readUI8());
+			}
+		}
+		else
+		{
+			// Flash may write a CodeTableOffset even when there are no glyphs.
+			// Without glyphs to kern, the layout that follows is 8 bytes.
+			var remaining:Int = length - (data.position - start);
+			if (remaining > (hasLayout ? 8 : 0))
+			{
+				data.skipBytes(wideOffsets ? 4 : 2);
 			}
 		}
 		if (hasLayout)
@@ -103,7 +105,6 @@ class TagDefineFont2 extends TagDefineFont implements IDefinitionTag
 		}
 		else
 		{
-			data.skipBytes(2);
 			ascent = 0;
 			descent = 0;
 			leading = 0;

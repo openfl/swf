@@ -166,9 +166,9 @@ class Bitmap extends openfl.display.Bitmap
 			// bitmapData.setVector (bitmapData.rect, jpeg.pixels);
 			#else
 			#if ((cpp || neko) && openfl_legacy)
-			bitmapData = BitmapData.loadFromBytes(data.bitmapData, null);
+			bitmapData = BitmapData.loadFromBytes(data.getImageData(), null);
 			#else
-			bitmapData = BitmapData.fromBytes(data.bitmapData, null);
+			bitmapData = BitmapData.fromBytes(data.getImageData(), null);
 			#end
 			#end
 		}

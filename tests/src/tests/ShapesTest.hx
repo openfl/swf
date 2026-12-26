@@ -24,11 +24,15 @@ class ShapesTest extends Test
 		var mc = new swf.runtime.MovieClip(defTag);
 		Assert.notNull(mc);
 		mc.gotoAndStop(1);
-		#if flash
-		Assert.isTrue(mc.width == 152.0);
-		#else
-		Assert.isTrue(mc.width == 153.0);
-		#end
+		// OpenFL versions differ in how far a stroke reaches (openfl/openfl#2945), so measure the same outline drawn by hand
+		var outline = new Shape();
+		outline.graphics.lineStyle(2);
+		outline.graphics.moveTo(0, 0);
+		outline.graphics.lineTo(150, 0);
+		outline.graphics.lineTo(150, 100);
+		outline.graphics.lineTo(0, 100);
+		outline.graphics.lineTo(0, 0);
+		Assert.equals(outline.width, mc.width);
 		Assert.equals(102.0, mc.height);
 		Assert.equals(1, mc.numChildren);
 		Assert.isOfType(mc.getChildAt(0), Shape);

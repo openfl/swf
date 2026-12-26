@@ -7,8 +7,10 @@ class TagSWFEncryptSignature extends TagUnknown implements ITag
 {
 	public static inline var TYPE:Int = 255;
 
-	public function TagSWFEncryptSignature(type:Int = 0)
+	public function new(type:Int = 0)
 	{
+		super();
+
 		this.type = TYPE;
 		name = "SWFEncryptSignature";
 	}

@@ -118,7 +118,7 @@ class SWFShapeRecordStyleChange extends SWFShapeRecord
 	private function readStyleArrayLength(data:SWFData, level:Int = 1):Int
 	{
 		var len:Int = data.readUI8();
-		if (level >= 2 && len == 0xff)
+		if (len == 0xff)
 		{
 			len = data.readUI16();
 		}
@@ -127,7 +127,7 @@ class SWFShapeRecordStyleChange extends SWFShapeRecord
 
 	private function writeStyleArrayLength(data:SWFData, length:Int, level:Int = 1):Void
 	{
-		if (level >= 2 && length > 0xfe)
+		if (length > 0xfe)
 		{
 			data.writeUI8(0xff);
 			data.writeUI16(length);

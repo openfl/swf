@@ -22,8 +22,6 @@ class TagDefineFontInfo implements ITag
 	public var langCode:Int = 0;
 	public var codeTable(default, null):Array<Int>;
 
-	private var langCodeLength:Int = 0;
-
 	public function new()
 	{
 		type = TYPE;
@@ -35,18 +33,10 @@ class TagDefineFontInfo implements ITag
 
 	public function parse(data:SWFData, length:Int, version:Int, async:Bool = false):Void
 	{
+		var start:Int = data.position;
 		fontId = data.readUI16();
 
-		var fontNameLen:Int = data.readUI8();
-		var fontNameRaw:ByteArray = new ByteArray();
-		data.readBytes(fontNameRaw, 2, fontNameLen);
-		if (fontNameRaw[fontNameRaw.length - 1] == 0)
-		{
-			fontNameLen--;
-		}
-		fontNameRaw.writeShort(fontNameLen);
-		fontNameRaw.position = 0;
-		fontName = fontNameRaw.readUTF();
+		fontName = data.readText(data.readUI8());
 
 		var flags:Int = data.readUI8();
 		smallText = ((flags & 0x20) != 0);
@@ -58,7 +48,12 @@ class TagDefineFontInfo implements ITag
 
 		parseLangCode(data);
 
-		var numGlyphs:Int = length - fontNameLen - langCodeLength - 4;
+		// The codes fill the rest of the tag
+		var numGlyphs:Int = length - (data.position - start);
+		if (wideCodes)
+		{
+			numGlyphs >>= 1;
+		}
 		for (i in 0...numGlyphs)
 		{
 			codeTable.push(wideCodes ? data.readUI16() : data.readUI8());
@@ -125,9 +120,7 @@ class TagDefineFontInfo implements ITag
 	private function parseLangCode(data:SWFData):Void
 	{
 		// Does nothing here.
-		// Overridden in TagDefineFontInfo2, where it:
-		// - reads langCode
-		// - sets langCodeLength to 1
+		// Overridden in TagDefineFontInfo2, where it reads langCode
 	}
 
 	private function publishLangCode(data:SWFData):Void

@@ -3,7 +3,6 @@ package swf.tags;
 class TagDefineFont3 extends TagDefineFont2 implements IDefinitionTag
 {
 	public static inline var TYPE:Int = 75;
-	private static var unitDivisor:Int = 20;
 
 	public function new()
 	{
@@ -13,6 +12,7 @@ class TagDefineFont3 extends TagDefineFont2 implements IDefinitionTag
 		name = "DefineFont3";
 		version = 8;
 		level = 2;
+		unitDivisor = 20;
 	}
 
 	override public function toString(indent:Int = 0):String

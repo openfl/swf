@@ -357,7 +357,7 @@ class SWFLiteExporter
 		{
 			var data:TagDefineBits = cast tag;
 
-			byteArray = data.bitmapData;
+			byteArray = data.getImageData();
 			type = BitmapType.JPEG;
 		}
 
@@ -396,15 +396,38 @@ class SWFLiteExporter
 			//
 			// }
 
+			// Exported outlines and metrics have the units of DefineFont3, 20480 to the em
+			var scale = Std.int(20 / defineFont.unitDivisor);
 			symbol.advances = new Array<Int>();
 			// symbol.advances = cast defineFont.fontAdvanceTable.copy ();
-			symbol.ascent = defineFont.ascent;
+			symbol.ascent = defineFont.ascent * scale;
 			symbol.bold = defineFont.bold;
 			symbol.codes = defineFont.codeTable.copy();
-			symbol.descent = defineFont.descent;
+			symbol.descent = defineFont.descent * scale;
 			symbol.italic = defineFont.italic;
-			symbol.leading = defineFont.leading;
+			symbol.leading = defineFont.leading * scale;
 			symbol.name = defineFont.fontName;
+
+			swfLite.symbols.set(symbol.id, symbol);
+
+			return symbol;
+		}
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (tag, TagDefineFont))
+		{
+			var defineFont:TagDefineFont = cast tag;
+			// The oldest kind of font has only outlines, the rest is in a tag of its own
+			var fontInfo = data.getFontInfo(defineFont.characterId);
+			var symbol = new FontSymbol();
+			symbol.id = defineFont.characterId;
+			symbol.glyphs = new Array<Array<ShapeCommand>>();
+			symbol.advances = new Array<Int>();
+			symbol.ascent = 0;
+			symbol.bold = fontInfo != null && fontInfo.bold;
+			symbol.codes = fontInfo != null ? fontInfo.codeTable.copy() : new Array<Int>();
+			symbol.descent = 0;
+			symbol.italic = fontInfo != null && fontInfo.italic;
+			symbol.leading = 0;
+			symbol.name = fontInfo != null ? fontInfo.fontName : null;
 
 			swfLite.symbols.set(symbol.id, symbol);
 
@@ -412,6 +435,37 @@ class SWFLiteExporter
 		}
 
 		return null;
+	}
+
+	private function addGlyph(font:FontSymbol, defineFont:TagDefineFont, index:Int):Void
+	{
+		if (font.glyphs[index] != null) return;
+
+		var handler = new ShapeCommandExporter(data);
+		defineFont.export(handler, index);
+		font.glyphs[index] = handler.commands;
+		// Only the newer fonts have a layout, and not all of them
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (defineFont, TagDefineFont2))
+		{
+			var advances = cast(defineFont, TagDefineFont2).fontAdvanceTable;
+			if (index < advances.length)
+			{
+				font.advances[index] = advances[index] * Std.int(20 / defineFont.unitDivisor);
+			}
+		}
+	}
+
+	private function addGlyphs(defineFont:TagDefineFont2):Void
+	{
+		// Without a layout the font has no line height either, and dynamic text would take that from it
+		if (defineFont.glyphShapeTable.length == 0 || !defineFont.hasLayout) return;
+
+		// Dynamic text can show any character of its font, whatever it shows at first
+		var font:FontSymbol = processTag(defineFont);
+		for (index in 0...defineFont.glyphShapeTable.length)
+		{
+			addGlyph(font, defineFont, index);
+		}
 	}
 
 	private function addShape(tag:TagDefineShape):SWFSymbol
@@ -732,13 +786,13 @@ class SWFLiteExporter
 		{
 			var font:IDefinitionTag = cast data.getCharacter(tag.fontId);
 
-			if (font != null)
+			if (tag.useOutlines && #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (font, TagDefineFont2))
 			{
-				// processTag (font);
+				addGlyphs(cast font);
 			}
 
 			symbol.fontID = tag.fontId;
-			symbol.fontName = cast(font, TagDefineFont2).fontName;
+			symbol.fontName = data.getFontName(tag.fontId);
 		}
 
 		// shared fonts
@@ -766,7 +820,7 @@ class SWFLiteExporter
 		var records = [];
 
 		var font:FontSymbol = null;
-		var defineFont:TagDefineFont2 = null;
+		var defineFont:TagDefineFont = null;
 
 		for (record in tag.records)
 		{
@@ -791,8 +845,6 @@ class SWFLiteExporter
 
 			if (font != null)
 			{
-				var handler = new ShapeCommandExporter(data);
-
 				for (glyphEntry in record.glyphEntries)
 				{
 					var index = glyphEntry.index;
@@ -800,13 +852,7 @@ class SWFLiteExporter
 					advances.push(glyphEntry.advance);
 					glyphs.push(index);
 
-					if (font.glyphs[index] == null)
-					{
-						handler.beginShape();
-						defineFont.export(handler, index);
-						font.glyphs[index] = handler.commands.copy();
-						font.advances[index] = defineFont.fontAdvanceTable[index];
-					}
+					addGlyph(font, defineFont, index);
 				}
 			}
 
@@ -844,7 +890,7 @@ class SWFLiteExporter
 				case 4: SoundType.NELLYMOSER_16_KHZ;
 				case 5: SoundType.NELLYMOSER_8_KHZ;
 				case 6: SoundType.NELLYMOSER;
-				case 7: SoundType.SPEEX;
+				case 11: SoundType.SPEEX;
 				case _: throw("invalid sound type!");
 			}
 			sounds.set(tag.characterId, byteArray);
@@ -858,9 +904,9 @@ class SWFLiteExporter
 	{
 		// Log.info("", "processing symbol " + symbol.name);
 
-		var data2 = processTag(cast data.getCharacter(symbol.tagId));
+		var data2:Dynamic = processTag(cast data.getCharacter(symbol.tagId));
 
-		if (data2 == null && ~/_fla\.MainTimeline$/.match(symbol.name))
+		if (data2 == null && (symbol.tagId == 0 || ~/_fla\.MainTimeline$/.match(symbol.name)))
 		{
 			data2 = swfLite.root;
 		}
@@ -868,7 +914,16 @@ class SWFLiteExporter
 		if (data2 != null && symbol.name != null)
 		{
 			data2.className = symbol.name;
-			data2.baseClassName = FrameScriptParser.getBaseClassName(data, symbol.name);
+			// other symbols have no such field, and HashLink cannot add one
+			if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (data2, SpriteSymbol))
+			{
+				var sprite:SpriteSymbol = cast data2;
+				sprite.baseClassName = FrameScriptParser.getBaseClassName(data, symbol.name);
+			}
+		}
+		else if (symbol.name != null && sounds.exists(symbol.tagId))
+		{
+			soundSymbolClassNames.set(symbol.tagId, symbol.name);
 		}
 	}
 
