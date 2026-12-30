@@ -43,9 +43,9 @@ class FLVDecoder
 	}
 
 	/**
-		Decodes the picture of a tag, which `writeRGBA` gives until the next call. The tags have to come in order from a
-		key frame on. Returns `false` when the tag is damaged or has no picture to build on, and the picture before then
-		stays.
+		Decodes the picture of a tag, which `writeBGRA` and `writeRGBA` give until the next call. The tags have to come in
+		order from a key frame on. Returns `false` when the tag is damaged or has no picture to build on, and the picture
+		before then stays.
 	**/
 	public function decode(tag:FLVTag):Bool
 	{
@@ -88,47 +88,19 @@ class FLVDecoder
 	}
 
 	/**
+		Writes the picture as BGRA, in which the colors are multiplied by the alpha
+	**/
+	public function writeBGRA(out:Bytes):Void
+	{
+		write(out, 2, 0);
+	}
+
+	/**
 		Writes the picture as RGBA, in which the colors are multiplied by the alpha
 	**/
 	public function writeRGBA(out:Bytes):Void
 	{
-		var data = picture.data;
-		var stride = picture.getStride(0);
-		var chromaStride = picture.getStride(1);
-		var to = 0;
-
-		// Two pixels in a row, and in two rows, share their blue and red difference
-		var red = 0;
-		var green = 0;
-		var blue = 0;
-
-		for (row in 0...height)
-		{
-			var y = row * stride;
-			var u = picture.getOffset(1) + (row >> 1) * chromaStride;
-			var v = picture.getOffset(2) + (row >> 1) * chromaStride;
-
-			for (x in 0...width)
-			{
-				if ((x & 1) == 0)
-				{
-					var cu = data.get(u++) - 128;
-					var cv = data.get(v++) - 128;
-					red = RED_V * cv;
-					green = GREEN_U * cu + GREEN_V * cv;
-					blue = BLUE_U * cu;
-				}
-
-				var luma = (data.get(y + x) - 16) * Y_FACTOR;
-				out.set(to, clampByte((luma + red) >> 8));
-				out.set(to + 1, clampByte((luma - green) >> 8));
-				out.set(to + 2, clampByte((luma + blue) >> 8));
-				out.set(to + 3, 255);
-				to += 4;
-			}
-		}
-
-		if (alphaShown) writeAlpha(out);
+		write(out, 0, 2);
 	}
 
 	private static inline function clampByte(value:Int):Int
@@ -185,6 +157,47 @@ class FLVDecoder
 		width = picture.width - (crop >> 4);
 		height = picture.height - (crop & 15);
 		return true;
+	}
+
+	private function write(out:Bytes, redOffset:Int, blueOffset:Int):Void
+	{
+		var data = picture.data;
+		var stride = picture.getStride(0);
+		var chromaStride = picture.getStride(1);
+		var to = 0;
+
+		// Two pixels in a row, and in two rows, share their blue and red difference
+		var red = 0;
+		var green = 0;
+		var blue = 0;
+
+		for (row in 0...height)
+		{
+			var y = row * stride;
+			var u = picture.getOffset(1) + (row >> 1) * chromaStride;
+			var v = picture.getOffset(2) + (row >> 1) * chromaStride;
+
+			for (x in 0...width)
+			{
+				if ((x & 1) == 0)
+				{
+					var cu = data.get(u++) - 128;
+					var cv = data.get(v++) - 128;
+					red = RED_V * cv;
+					green = GREEN_U * cu + GREEN_V * cv;
+					blue = BLUE_U * cu;
+				}
+
+				var luma = (data.get(y + x) - 16) * Y_FACTOR;
+				out.set(to + redOffset, clampByte((luma + red) >> 8));
+				out.set(to + 1, clampByte((luma - green) >> 8));
+				out.set(to + blueOffset, clampByte((luma + blue) >> 8));
+				out.set(to + 3, 255);
+				to += 4;
+			}
+		}
+
+		if (alphaShown) writeAlpha(out);
 	}
 
 	// Colors that a lossy codec left brighter than the alpha allows are lowered to it

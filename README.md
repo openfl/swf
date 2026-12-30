@@ -83,6 +83,9 @@ for (tag in file.videoTags)
 var sound = new FLVSound(file).bytes;
 ```
 
+`writeRGBA()` has the order of a canvas in a browser, and `writeBGRA()` that of
+the pictures of Lime and OpenFL on native targets.
+
 Sound is taken from files that have it as MP3 or uncompressed. FLV files with
 H.264 video or AAC sound are not read.
 

@@ -85,6 +85,28 @@ class FLVVideoTest extends Test
 		Assert.equals("30 644914010a5b18f51f56ac3618bb78e2", hashPictures(getBytes(ALPHA)));
 	}
 
+	public function testBGRAHasTheSameColors():Void
+	{
+		for (path in [H263, VP6, ALPHA])
+		{
+			var file = new FLVFile(getBytes(path));
+			var decoder = new FLVDecoder(file);
+			Assert.isTrue(decoder.decodeFirst());
+			var expected = getPixels(decoder);
+			var pixels = Bytes.alloc(expected.length);
+			decoder.writeBGRA(pixels);
+
+			for (i in 0...expected.length >> 2)
+			{
+				var blue = expected.get(i * 4 + 2);
+				expected.set(i * 4 + 2, expected.get(i * 4));
+				expected.set(i * 4, blue);
+			}
+
+			Assert.equals(0, expected.compare(pixels), path);
+		}
+	}
+
 	public function testDamagedFramesGiveTheSamePicturesOnEveryTarget():Void
 	{
 		var good = getBytes(VP6);
