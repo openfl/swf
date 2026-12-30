@@ -4,8 +4,8 @@
 	"license": "MIT",
 	"tags": [ "openfl", "swf", "animation", "flash", "assets", "swc" ],
 	"description": "Provides support for parsing and displaying SWF content",
-	"version": "3.5.0",
-	"releasenote": "Shape tweens, linked sounds, line gradients, generated class fixes, opt-in compact timelines and bitmap cache, many timeline and exporter fixes",
+	"version": "3.6.0",
+	"releasenote": "Decoders in Haxe for the Sorenson H.263 and VP6 video of old FLV files",
 	"contributors": [
 		"singmajesty",
 		"bowlerhat",

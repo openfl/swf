@@ -1,3 +1,8 @@
+3.6.0 (unreleased)
+------------------
+
+* Added the `swf.video` package, which decodes the Sorenson H.263 and VP6 video of old FLV files on every target, and reads their MP3 and uncompressed sound
+
 3.5.0 (12/26/2026)
 ------------------
 
