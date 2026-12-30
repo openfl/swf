@@ -89,6 +89,19 @@ the pictures of Lime and OpenFL on native targets.
 Sound is taken from files that have it as MP3 or uncompressed. FLV files with
 H.264 video or AAC sound are not read.
 
+`FLVDecoder` is for the tags of an FLV file. Use `VideoDecoder` for frames that
+come without one, such as those of a SWF, which has one `VideoFrame` tag for
+each picture. The codec and the size are those of its `DefineVideoStream` tag:
+
+```haxe
+var decoder = new VideoDecoder(FLVFile.VIDEO_VP6, width, height);
+
+// Where the data of a frame starts in the bytes, and how long it is
+if (decoder.decode(bytes, start, length)) decoder.writeRGBA(pixels);
+```
+
+An empty or damaged frame is refused, and the picture before it stays.
+
 
 Usage
 =====

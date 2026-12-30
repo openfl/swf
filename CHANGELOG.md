@@ -2,6 +2,7 @@
 ------------------
 
 * Added the `swf.video` package, which decodes the Sorenson H.263 and VP6 video of old FLV files on every target, and reads their MP3 and uncompressed sound
+* Added `swf.video.VideoDecoder`, which decodes single frames of these codecs without an FLV file, such as those of a SWF
 
 3.5.0 (12/26/2026)
 ------------------

@@ -9,6 +9,7 @@ import swf.video.FLVFile;
 import swf.video.FLVSound;
 import swf.video.SorensonDecoder;
 import swf.video.VP6Decoder;
+import swf.video.VideoDecoder;
 import utest.Assert;
 import utest.Test;
 
@@ -83,6 +84,151 @@ class FLVVideoTest extends Test
 		Assert.equals("30 c7b592fb4e58c1e08ddf010a3c6ef48b", hashPictures(getBytes(H263)));
 		Assert.equals("30 84ebd66292ec14fa69b6b62b1e0658f1", hashPictures(getBytes(VP6)));
 		Assert.equals("30 644914010a5b18f51f56ac3618bb78e2", hashPictures(getBytes(ALPHA)));
+	}
+
+	public function testFramesWithoutAFile():Void
+	{
+		Assert.equals(30, checkFrames(getFrames(getBytes(H263)), 64, 48));
+		Assert.equals(30, checkFrames(getFrames(getBytes(VP6)), 64, 48));
+		Assert.equals(30, checkFrames(getFrames(getBytes(ALPHA)), 60, 46));
+	}
+
+	public function testDamagedKeyFramesWithoutAFile():Void
+	{
+		for (path in [VP6, H263, ALPHA])
+		{
+			var frames = getFrames(getBytes(path));
+			var damaged = path == VP6 ? damageVP6(frames[0]) : (path == H263 ? damageH263(frames[0]) : damageAlpha(frames[0]));
+			var width = path == ALPHA ? 60 : 64;
+			var height = path == ALPHA ? 46 : 48;
+
+			for (i in 0...damaged.length)
+			{
+				var order = [damaged[i], frames[1], frames[0], frames[1], damaged[i], frames[2], frames[3], frames[15], frames[16]];
+				Assert.equals(4, checkFrames(order, width, height), path + ", damaged in way " + i);
+			}
+		}
+	}
+
+	public function testEmptyFrames():Void
+	{
+		for (path in [H263, VP6, ALPHA])
+		{
+			var frames = getFrames(getBytes(path));
+			var codec = frames[0].get(0) & 15;
+			var decoder = new VideoDecoder(codec, 64, 48);
+			var expected = new VideoDecoder(codec, 64, 48);
+
+			// Before the first picture there is nothing to write
+			Assert.isFalse(decoder.decode(Bytes.alloc(0), 0, 0));
+			Assert.isFalse(decoder.decode(null, 0, 0));
+			Assert.equals(0, decoder.width);
+			Assert.equals(0, decoder.height);
+			decoder.writeRGBA(Bytes.alloc(0));
+
+			for (i in 0...3)
+			{
+				var frame = takeOut(frames[i]);
+				Assert.isTrue(decoder.decode(frame, 0, frame.length));
+				Assert.isTrue(expected.decode(frame, 0, frame.length));
+
+				// The picture stays, and the next frame builds on it
+				Assert.isFalse(decoder.decode(Bytes.alloc(0), 0, 0));
+				Assert.isFalse(decoder.decode(frame, frame.length, 0));
+				Assert.equals(0, getVideoPixels(expected).compare(getVideoPixels(decoder)), path + ", picture " + i);
+			}
+
+			decoder.reset();
+			var frame = takeOut(frames[1]);
+			Assert.isFalse(decoder.decode(frame, 0, frame.length));
+			frame = takeOut(frames[15]);
+			Assert.isTrue(decoder.decode(frame, 0, frame.length));
+		}
+	}
+
+	public function testTransparentFramesWithAWrongSize():Void
+	{
+		var frames = [for (frame in getFrames(getBytes(ALPHA))) takeOut(frame)];
+		var decoder = new VideoDecoder(FLVFile.VIDEO_VP6_ALPHA, 60, 46);
+
+		function decode(frame:Bytes):Bool
+		{
+			return decoder.decode(frame, 0, frame.length);
+		}
+
+		function enlarge(frame:Bytes):Bytes
+		{
+			// One byte more than there is behind the size
+			var bytes = frame.sub(0, frame.length);
+			var size = frame.length - 3 + 1;
+			bytes.set(0, size >> 16);
+			bytes.set(1, (size >> 8) & 0xFF);
+			bytes.set(2, size & 0xFF);
+			return bytes;
+		}
+
+		Assert.isTrue(decode(frames[0]));
+		var pixels = getVideoPixels(decoder);
+
+		// The next one builds on the picture before, but not when a key frame is lost
+		Assert.isFalse(decode(enlarge(frames[1])));
+		Assert.equals(0, pixels.compare(getVideoPixels(decoder)));
+		Assert.isTrue(decode(frames[1]));
+		pixels = getVideoPixels(decoder);
+		Assert.isFalse(decode(enlarge(frames[15])));
+		Assert.isFalse(decode(frames[16]));
+		Assert.equals(0, pixels.compare(getVideoPixels(decoder)));
+		Assert.isTrue(decode(frames[15]));
+
+		// Not even the size, or nothing behind it
+		pixels = getVideoPixels(decoder);
+		for (length in 1...4) Assert.isFalse(decoder.decode(frames[15], 0, length), length + " bytes");
+		Assert.equals(0, pixels.compare(getVideoPixels(decoder)));
+		Assert.isTrue(decode(frames[16]));
+	}
+
+	public function testSizesThatAreNoMultipleOf16():Void
+	{
+		for (path in [VP6, ALPHA])
+		{
+			var frame = takeOut(getFrames(getBytes(path))[0]);
+			var codec = path == VP6 ? FLVFile.VIDEO_VP6 : FLVFile.VIDEO_VP6_ALPHA;
+			var whole = new VideoDecoder(codec, 64, 48);
+			Assert.isTrue(whole.decode(frame, 0, frame.length));
+			Assert.equals(64, whole.width);
+			Assert.equals(48, whole.height);
+			var expected = getVideoPixels(whole);
+
+			for (size in [[63, 47], [50, 33], [49, 48], [64, 35]])
+			{
+				var decoder = new VideoDecoder(codec, size[0], size[1]);
+				Assert.isTrue(decoder.decode(frame, 0, frame.length));
+				Assert.equals(size[0], decoder.width);
+				Assert.equals(size[1], decoder.height);
+
+				// The left and upper part of it
+				var pixels = getVideoPixels(decoder);
+				var wrong = 0;
+
+				for (row in 0...size[1])
+				{
+					var stride = size[0] * 4;
+					if (pixels.sub(row * stride, stride).compare(expected.sub(row * 64 * 4, stride)) != 0) wrong++;
+				}
+
+				Assert.equals(0, wrong, path + ", wrong rows at " + size);
+			}
+		}
+
+		// H.263 has its size in the frame
+		var gray = [for (i in 0...8) [128, 128, 60, 60, 60, 60]];
+		Assert.equals(1, checkFrames([createH263(63, 31, gray)], 63, 31));
+	}
+
+	public function testOtherCodecsAreRefused():Void
+	{
+		var frame = takeOut(getFrames(getBytes(VP6))[0]);
+		for (codec in [0, 1, 3, 6, 7]) Assert.isFalse(new VideoDecoder(codec, 64, 48).decode(frame, 0, frame.length));
 	}
 
 	public function testBGRAHasTheSameColors():Void
@@ -217,7 +363,7 @@ class FLVVideoTest extends Test
 		}
 
 		// The transparency before stays until the next key frame
-		var file = new FLVFile(fileOf([
+		var frames = [
 			join(0, true),
 			join(1, true),
 			join(0, false),
@@ -225,7 +371,10 @@ class FLVVideoTest extends Test
 			join(2, true),
 			join(15, true),
 			join(16, true)
-		]));
+		];
+		Assert.equals(7, checkFrames(frames, 60, 46));
+
+		var file = new FLVFile(fileOf(frames));
 		var decoder = new FLVDecoder(file);
 		var alphas:Array<String> = [];
 
@@ -486,6 +635,56 @@ class FLVVideoTest extends Test
 	}
 
 	/**
+		Compares what `VideoDecoder` makes of the frames alone with what `FLVDecoder` makes of a file with them, and returns
+		how many have a picture
+	**/
+	private static function checkFrames(frames:Array<Bytes>, width:Int, height:Int):Int
+	{
+		var file = new FLVFile(fileOf(frames));
+		var expected = new FLVDecoder(file);
+		var decoder = new VideoDecoder(frames[0].get(0) & 15, width, height);
+		var decoded = 0;
+		var wrong:Array<String> = [];
+		Assert.equals(frames.length, file.videoTags.length);
+
+		for (i in 0...file.videoTags.length)
+		{
+			var tag = file.videoTags[i];
+			var frame = takeOut(file.bytes.sub(tag.position, tag.size));
+
+			// Somewhere in other bytes, as in a SWF
+			var bytes = Bytes.alloc(frame.length + 12);
+			bytes.fill(0, bytes.length, 0xA5);
+			bytes.blit(7, frame, 0, frame.length);
+
+			var has = expected.decode(tag);
+			if (decoder.decode(bytes, 7, frame.length) != has) wrong.push("frame " + i + " was " + (has ? "refused" : "taken"));
+			if (has) decoded++;
+
+			if (decoder.width != expected.width || decoder.height != expected.height)
+			{
+				wrong.push("picture " + i + " is " + decoder.width + " by " + decoder.height);
+				continue;
+			}
+
+			if (decoded == 0) continue;
+			if (decoder.width != width || decoder.height != height) wrong.push("picture " + i + " has another size");
+
+			var pixels = Bytes.alloc(width * height * 4);
+			var expectedPixels = Bytes.alloc(width * height * 4);
+			decoder.writeRGBA(pixels);
+			expected.writeRGBA(expectedPixels);
+			if (pixels.compare(expectedPixels) != 0) wrong.push("picture " + i + " is another one as RGBA");
+			decoder.writeBGRA(pixels);
+			expected.writeBGRA(expectedPixels);
+			if (pixels.compare(expectedPixels) != 0) wrong.push("picture " + i + " is another one as BGRA");
+		}
+
+		Assert.equals(0, wrong.length, wrong.join("; "));
+		return decoded;
+	}
+
+	/**
 		Checks each picture from a key frame on, whose gray is allowed to be off by `most`
 	**/
 	private static function checkPictures(file:FLVFile, first:Int, width:Int, height:Int, most:Int):Void
@@ -561,6 +760,22 @@ class FLVVideoTest extends Test
 		return pixels;
 	}
 
+	private static function getVideoPixels(decoder:VideoDecoder):Bytes
+	{
+		var pixels = Bytes.alloc(decoder.width * decoder.height * 4);
+		decoder.writeRGBA(pixels);
+		return pixels;
+	}
+
+	/**
+		A frame as a SWF has it, without the bytes that only an FLV tag has before it
+	**/
+	private static function takeOut(frame:Bytes):Bytes
+	{
+		var start = (frame.get(0) & 15) == FLVFile.VIDEO_SORENSON ? 1 : 2;
+		return frame.sub(start, frame.length - start);
+	}
+
 	/**
 		How many pictures come out of a file, and the MD5 of all their pixels
 	**/
@@ -615,6 +830,21 @@ class FLVVideoTest extends Test
 		size.set(5, 40);
 
 		return [place, placeAndSize, size, frame.sub(0, 3)];
+	}
+
+	private static function damageAlpha(frame:Bytes):Array<Bytes>
+	{
+		// A size larger than the frame, and a frame that ends within its colors
+		var size = frame.sub(0, frame.length);
+		size.set(2, 0xFF);
+
+		// Only the first bytes of its colors
+		var short = frame.sub(0, 5 + 3);
+		short.set(2, 0);
+		short.set(3, 0);
+		short.set(4, 3);
+
+		return [size, frame.sub(0, 40), short];
 	}
 
 	private static function damageH263(frame:Bytes):Array<Bytes>
