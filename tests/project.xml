@@ -12,6 +12,9 @@
 	<haxelib name="utest"/>
 
 	<assets type="binary" path="fixtures/shapes.swf" preload="true"/>
+	<assets type="binary" path="fixtures/video-h263.flv" preload="true"/>
+	<assets type="binary" path="fixtures/video-vp6.flv" preload="true"/>
+	<assets type="binary" path="fixtures/video-vp6-alpha.flv" preload="true"/>
 
 	<!-- OpenFL 9.4 and later only start utest apps on HTML5 with this define -->
 	<haxedef name="openfl_enable_utest_legacy_mode" if="html5"/>

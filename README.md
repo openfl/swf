@@ -54,6 +54,38 @@ playback remains compatible. This mode is opt-in because code that accesses
 `AnimateSpriteSymbol.frames` directly will not receive the eagerly expanded
 legacy metadata.
 
+Video of old FLV files
+======================
+
+The `swf.video` package decodes the video that only Flash has: Sorenson H.263
+and VP6, with or without transparency. It is written in Haxe alone, works on
+every target, and gives the pictures of Adobe's player. It needs nothing else of
+this library or of OpenFL, and is left out of projects that do not use it.
+
+```haxe
+import haxe.io.Bytes;
+import swf.video.*;
+
+var file = new FLVFile(bytes);
+var decoder = new FLVDecoder(file);
+var pixels = null;
+
+for (tag in file.videoTags)
+{
+    // A damaged frame is refused, and the picture before it stays
+    if (!decoder.decode(tag)) continue;
+
+    if (pixels == null) pixels = Bytes.alloc(decoder.width * decoder.height * 4);
+    decoder.writeRGBA(pixels);
+}
+
+// The sound as an MP3 or a WAV file, or null
+var sound = new FLVSound(file).bytes;
+```
+
+Sound is taken from files that have it as MP3 or uncompressed. FLV files with
+H.264 video or AAC sound are not read.
+
 
 Usage
 =====
