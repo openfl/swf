@@ -19,6 +19,7 @@ class TestMain extends Sprite
 		runner.addCase(new tests.AnimateTimelineTest());
 		runner.addCase(new tests.ByteCodeTest());
 		runner.addCase(new tests.Crc32Test());
+		runner.addCase(new tests.FLVVideoTest());
 		runner.addCase(new tests.MorphShapeTest());
 		#if !flash
 		runner.addCase(new tests.DynamicTextFontTest());
