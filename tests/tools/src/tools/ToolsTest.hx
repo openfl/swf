@@ -8,6 +8,7 @@ import lime.tools.AssetType;
 import lime.tools.HXProject;
 import lime.tools.Library;
 import lime.tools.Platform;
+import swf.tags.TagPlaceObject2;
 import sys.FileSystem;
 import sys.io.File;
 import tests.SWFBuilder;
@@ -17,6 +18,36 @@ import utest.Test;
 @:access(Tools)
 class ToolsTest extends Test
 {
+	public function testFlashNamedClips():Void
+	{
+		// Door is linked, and holds sprite 2, which has a named child
+		var clip = SWFBuilder.createSprite(2);
+		clip.tags.insert(0, createNamedPlacement(1, "myArt"));
+		var door = SWFBuilder.createSprite(3);
+		door.tags.insert(0, createNamedPlacement(2, "myDoor"));
+		var swfPath = writeSWF(createDirectory("flash-named-clips"), new SWFBuilder()
+			.add(SWFBuilder.createSprite(1))
+			.add(clip)
+			.add(door)
+			.link(3, "Door"));
+
+		var paths = getFlashClassPaths(swfPath, "");
+		Assert.equals(2, paths.length);
+		Assert.equals("../haxe/_generated/Door.hx", paths[0]);
+		Assert.isTrue(~/^\.\.\/haxe\/_generated\/swf\/generated\/_\w*\/Door_myDoor\.hx$/.match(paths[1]));
+	}
+
+	private static function createNamedPlacement(characterID:Int, name:String):TagPlaceObject2
+	{
+		var placement = new TagPlaceObject2();
+		placement.characterId = characterID;
+		placement.hasCharacter = true;
+		placement.depth = 1;
+		placement.hasName = true;
+		placement.instanceName = name;
+		return placement;
+	}
+
 	public function testFlashClassPaths():Void
 	{
 		var swfPath = writeSWF(createDirectory("flash-paths"), new SWFBuilder()

@@ -1,7 +1,9 @@
 package;
 
 import swf.exporters.AnimateLibraryExporter;
+import swf.exporters.NamedClips;
 // import swf.exporters.SWFLiteExporter;
+import swf.tags.IDefinitionTag;
 import swf.tags.TagDefineBits;
 import swf.tags.TagDefineBitsJPEG2;
 import swf.tags.TagDefineBitsJPEG3;
@@ -135,11 +137,12 @@ class Tools
 	}
 	#end
 
-	private static function generateSWFClasses(project:HXProject, output:HXProject, swfAsset:Asset, prefix:String = ""):Array<String>
+	private static function generateSWFClasses(project:HXProject, output:HXProject, swfAsset:Asset, prefix:String = "", libraryName:String = ""):Array<String>
 	{
 		var bitmapDataTemplate = File.getContent(Haxelib.getPath(new Haxelib("swf"), true) + "/templates/swf/BitmapData.mtt");
 		var movieClipTemplate = File.getContent(Haxelib.getPath(new Haxelib("swf"), true) + "/templates/swf/MovieClip.mtt");
 		var simpleButtonTemplate = File.getContent(Haxelib.getPath(new Haxelib("swf"), true) + "/templates/swf/SimpleButton.mtt");
+		var namedClipTemplate = File.getContent(Haxelib.getPath(new Haxelib("swf"), true) + "/templates/swf/NamedClip.mtt");
 
 		var bytes = ByteArray.fromBytes(File.getBytes(swfAsset.sourcePath));
 		bytes = readSWC(bytes);
@@ -158,6 +161,14 @@ class Tools
 		{
 			classLookupMap.set(swf.symbols[className], className);
 		}
+
+		var namedClips = new NamedClips(libraryName, function(symbolID)
+		{
+			return getNamedChildren(cast swf.getCharacter(symbolID));
+		}, function(symbolID)
+		{
+			return getNamedChildType(swf.getCharacter(symbolID), classLookupMap.get(symbolID), prefix);
+		});
 
 		for (className in swf.symbols.keys())
 		{
@@ -260,7 +271,7 @@ class Tools
 										{
 											if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (childSymbol, TagDefineSprite))
 											{
-												className = "openfl.display.MovieClip";
+												className = namedClips.getClipType(id, name, placeObject.instanceName);
 											}
 											else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (childSymbol, TagDefineBits)
 												|| #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (childSymbol, TagDefineBitsJPEG2)
@@ -348,7 +359,52 @@ class Tools
 			}
 		}
 
+		namedClips.generate(namedClipTemplate, null, "../haxe/_generated", output.assets);
+
 		return generatedClasses;
+	}
+
+	private static function getNamedChildren(clip:SWFTimelineContainer):Array<NamedChild>
+	{
+		var children = [];
+
+		for (frame in clip.frames)
+		{
+			for (frameObject in frame.objects)
+			{
+				var placeObject:TagPlaceObject = cast clip.tags[frameObject.placedAtIndex];
+				if (placeObject != null && placeObject.instanceName != null)
+				{
+					children.push({name: placeObject.instanceName, symbolID: frameObject.characterId});
+				}
+			}
+		}
+
+		return children;
+	}
+
+	private static function getNamedChildType(symbol:IDefinitionTag, className:String, prefix:String):String
+	{
+		if (symbol == null) return null;
+
+		var isClip = #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineSprite);
+		var isButton = #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineButton2);
+
+		if (className != null && (isClip || isButton))
+		{
+			return StringTools.startsWith(className, "privatePkg.") ? "Dynamic" : SymbolUtils.formatClassName(className, prefix);
+		}
+
+		if (isClip) return NamedClips.MOVIE_CLIP;
+		if (isButton) return "openfl.display.SimpleButton";
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineBits) || #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineBitsLossless) || #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineBitsJPEG2))
+		{
+			return "openfl.display.Bitmap";
+		}
+
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineEditText)) return "openfl.text.TextField";
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (symbol, TagDefineShape)) return "openfl.display.Shape";
+		return "openfl.display.DisplayObject";
 	}
 
 	// private static function generateSWFLiteClasses(targetPath:String, output:Array<Asset>, swfLite:SWFLite, swfID:String, prefix:String = ""):Array<String>
@@ -1050,7 +1106,7 @@ class Tools
 						}
 
 						var firstTemplate = output.assets.length;
-						generatedClasses = generateSWFClasses(project, output, swf, library.prefix);
+						generatedClasses = generateSWFClasses(project, output, swf, library.prefix, library.name);
 
 						if (cacheFile != null)
 						{

@@ -1,0 +1,31 @@
+package ::PACKAGE_NAME::;
+
+#if (haxe_ver < 4.3) // two of these types only go into one variable with @:transitive
+typedef ::CLASS_NAME:: = openfl.display.MovieClip;
+#else
+@:dox(hide) @:forward @:transitive
+abstract ::CLASS_NAME::(openfl.display.MovieClip) from openfl.display.MovieClip to openfl.display.MovieClip
+{
+	::foreach CLASS_PROPERTIES::public var ::name::(get, never):::type::;
+	private inline function get_::name::():::type::
+	{
+		// in C++ this cast checks the class too, and faster
+		var clip:::CLASS_NAME::__Class = #if cpp cast this #else Std.downcast(this, ::CLASS_NAME::__Class) #end;
+		return clip == null ? null : cast clip.::name::;
+	}
+	::end::
+}
+
+// The library makes the symbol as this class, so that its children are fields
+@:access(swf.exporters.animate)
+@:dox(hide) @:noCompletion class ::CLASS_NAME::__Class extends #if flash flash.display.MovieClip.MovieClip2 #else openfl.display.MovieClip #end
+{
+	::foreach CLASS_PROPERTIES::@:keep public var ::name::(default, null):openfl.display.DisplayObject;
+	::end::
+
+	private static function __init__():Void
+	{
+		swf.exporters.animate.AnimateLibrary.__registerGeneratedClass("::UUID::", ::SYMBOL_ID::, ::CLASS_NAME::__Class);
+	}
+}
+#end
