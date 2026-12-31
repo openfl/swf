@@ -10,6 +10,7 @@ import swf.data.consts.SoundSize;
 import swf.data.filters.IFilter;
 import swf.data.SWFButtonRecord;
 import swf.data.SWFSymbol;
+import swf.exporters.NamedClips.NamedChild;
 import swf.exporters.ShapeBitmapExporter;
 import swf.exporters.ShapeBitmapExporter.BitmapFill;
 import swf.exporters.ShapeCommandExporter;
@@ -874,6 +875,16 @@ class AnimateLibraryExporter
 			symbol.id = untyped tag.characterId;
 		}
 
+		// before its children, as one of them may hold this symbol again
+		if (root)
+		{
+			libraryData.root = symbol;
+		}
+		else
+		{
+			libraryData.symbols.set(symbol.id, symbol);
+		}
+
 		var instances = new Array<Int>();
 		var lastModified = new Map<Int, Int>();
 		var zeroCharacter = -1;
@@ -1039,15 +1050,6 @@ class AnimateLibraryExporter
 					}
 				}
 			}
-		}
-
-		if (root)
-		{
-			libraryData.root = symbol;
-		}
-		else
-		{
-			libraryData.symbols.set(symbol.id, symbol);
 		}
 
 		return symbol;
@@ -1312,14 +1314,25 @@ class AnimateLibraryExporter
 		var bitmapDataTemplate = File.getContent(Path.combine(js.Node.__dirname, "../templates/animate/BitmapData.mtt"));
 		var movieClipTemplate = File.getContent(Path.combine(js.Node.__dirname, "../templates/animate/MovieClip.mtt"));
 		var simpleButtonTemplate = File.getContent(Path.combine(js.Node.__dirname, "../templates/animate/SimpleButton.mtt"));
+		var namedClipTemplate = File.getContent(Path.combine(js.Node.__dirname, "../templates/animate/NamedClip.mtt"));
 		#else
 		var bitmapDataTemplate = File.getContent(Haxelib.getPath(new Haxelib("swf"), true) + "/templates/animate/BitmapData.mtt");
 		var movieClipTemplate = File.getContent(Haxelib.getPath(new Haxelib("swf"), true) + "/templates/animate/MovieClip.mtt");
 		var simpleButtonTemplate = File.getContent(Haxelib.getPath(new Haxelib("swf"), true) + "/templates/animate/SimpleButton.mtt");
+		var namedClipTemplate = File.getContent(Haxelib.getPath(new Haxelib("swf"), true) + "/templates/animate/NamedClip.mtt");
 		#end
 
 		var generatedClasses = [];
 		var classDependencies = new Map<String, Array<String>>();
+		var classBases = new Map<String, String>();
+		var classChildren = new Map<String, Array<String>>();
+		var included = new Map<String, Bool>();
+
+		var libraryName = this.targetPath != null ? Path.withoutDirectory(Path.withoutExtension(this.targetPath)) : "";
+		var namedClips = new NamedClips(libraryName, getNamedChildren, function(symbolID)
+		{
+			return getNamedChildType(symbolID, prefix, included);
+		});
 
 		var libraryClassNames = new Map<String, Bool>();
 		for (symbol in libraryData.symbols)
@@ -1418,7 +1431,7 @@ class AnimateLibraryExporter
 												var childType:SWFSymbolType = cast childSymbol.type;
 												if (childType == SPRITE)
 												{
-													childClassName = "openfl.display.MovieClip";
+													childClassName = namedClips.getClipType(object.symbol, name, object.name);
 												}
 												else if (childType == BITMAP)
 												{
@@ -1505,43 +1518,28 @@ class AnimateLibraryExporter
 				for (property in classProperties)
 				{
 					var propertyType:String = property.type;
-					if (propertyType != "Dynamic" && !StringTools.startsWith(propertyType, "openfl."))
+					if (propertyType != "Dynamic"
+						&& !StringTools.startsWith(propertyType, "openfl.")
+						&& !namedClips.isClipType(propertyType))
 					{
 						dependencies.push(propertyType);
 					}
 				}
 				classDependencies.set(generatedClassName, dependencies);
+				classBases.set(generatedClassName, baseClassName);
+				classChildren.set(generatedClassName, [for (property in classProperties) property.name]);
 			}
 		}
 
+		for (className in generatedClasses)
+		{
+			included.set(className, true);
+		}
+
+		removeClassesWithMissingDependencies(generatedClasses, classDependencies, included);
+
 		if (includedClasses != null)
 		{
-			var included = new Map<String, Bool>();
-			for (className in generatedClasses)
-			{
-				included.set(className, true);
-			}
-
-			var changed = true;
-			while (changed)
-			{
-				changed = false;
-				for (className in generatedClasses)
-				{
-					if (!included.exists(className)) continue;
-
-					for (dependency in classDependencies.get(className))
-					{
-						if (!included.exists(dependency))
-						{
-							included.remove(className);
-							changed = true;
-							break;
-						}
-					}
-				}
-			}
-
 			for (className in generatedClasses)
 			{
 				if (included.exists(className))
@@ -1551,7 +1549,102 @@ class AnimateLibraryExporter
 			}
 		}
 
+		// The type of a named clip compiles the linkage classes of its children, even if nothing
+		// did so before, so it can't refer to those that don't compile for their children's names
+		for (className in generatedClasses)
+		{
+			var inheritedNames = [];
+			var baseClassName = classBases.get(className);
+			for (i in 0...generatedClasses.length)
+			{
+				if (baseClassName == null || !classChildren.exists(baseClassName)) break;
+				inheritedNames = inheritedNames.concat(classChildren.get(baseClassName));
+				baseClassName = classBases.get(baseClassName);
+			}
+
+			for (childName in classChildren.get(className))
+			{
+				if (!NamedClips.isValidName(childName) || inheritedNames.indexOf(childName) > -1)
+				{
+					included.remove(className);
+				}
+			}
+		}
+
+		removeClassesWithMissingDependencies(generatedClasses, classDependencies, included);
+
+		namedClips.generate(namedClipTemplate, libraryData.uuid, targetPath, output);
+
 		return generatedClasses;
+	}
+
+	private static function removeClassesWithMissingDependencies(classNames:Array<String>, dependencies:Map<String, Array<String>>,
+			included:Map<String, Bool>):Void
+	{
+		var changed = true;
+		while (changed)
+		{
+			changed = false;
+			for (className in classNames)
+			{
+				if (!included.exists(className)) continue;
+
+				for (dependency in dependencies.get(className))
+				{
+					if (!included.exists(dependency))
+					{
+						included.remove(className);
+						changed = true;
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	private function getNamedChildren(symbolID:Int):Array<NamedChild>
+	{
+		var children = [];
+		var frames:Array<Dynamic> = cast libraryData.symbols.get(symbolID).frames;
+
+		for (frame in frames)
+		{
+			var objects:Array<Dynamic> = cast frame.objects;
+			if (objects == null) continue;
+
+			for (object in objects)
+			{
+				if (object.name != null)
+				{
+					children.push({name: object.name, symbolID: object.symbol});
+				}
+			}
+		}
+
+		return children;
+	}
+
+	private function getNamedChildType(symbolID:Int, prefix:String, generatedClasses:Map<String, Bool>):String
+	{
+		if (!libraryData.symbols.exists(symbolID)) return null;
+
+		var symbol = libraryData.symbols.get(symbolID);
+		var type:SWFSymbolType = cast symbol.type;
+
+		// the class of a bitmap is that of its data
+		if (type == BITMAP) return "openfl.display.Bitmap";
+
+		if (symbol.className != null)
+		{
+			var className = SymbolUtils.formatClassName(symbol.className, prefix);
+			return generatedClasses.exists(className) ? className : "Dynamic";
+		}
+
+		if (type == SPRITE) return NamedClips.MOVIE_CLIP;
+		if (type == SHAPE) return "openfl.display.Shape";
+		if (type == DYNAMIC_TEXT) return "openfl.text.TextField";
+		if (type == BUTTON) return "openfl.display.SimpleButton";
+		return "Dynamic";
 	}
 
 	private function processSymbol(symbol:swf.data.SWFSymbol):Void

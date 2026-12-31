@@ -3,6 +3,8 @@
 
 * Added the `swf.video` package, which decodes the Sorenson H.263 and VP6 video of old FLV files on every target, and reads their MP3 and uncompressed sound
 * Added `swf.video.VideoDecoder`, which decodes single frames of these codecs without an FLV file, such as those of a SWF
+* Added the types of named children to clips without a linkage, so `door.myDoor.myArt.amArena.gotoAndStop(3)` compiles in Haxe 4.3 with only `door` exported for ActionScript
+* Fixed Animate exports of SWF files with clips that place each other, which failed with a stack overflow
 
 3.5.0 (12/26/2026)
 ------------------

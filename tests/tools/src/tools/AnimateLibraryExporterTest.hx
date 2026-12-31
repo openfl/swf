@@ -73,6 +73,52 @@ class AnimateLibraryExporterTest extends Test
 		Assert.isTrue(clip.indexOf('__registerGeneratedClass("' + exporter.libraryData.uuid + '", 2, LibClip)') > -1);
 	}
 
+	public function testNamedChildrenOfClipsWithoutLinkage():Void
+	{
+		var classes = generateNamedClips();
+		Assert.isTrue(classes.get("generated/Door.hx").indexOf("myDoor(default, null):swf.generated._library.Door_myDoor;") > -1);
+		Assert.isTrue(classes.get("generated/Door.hx").indexOf("plain(default, null):openfl.display.MovieClip;") > -1);
+		// the same symbol has one type, named after the first place
+		Assert.isTrue(classes.get("generated/Door.hx").indexOf("otherDoor(default, null):swf.generated._library.Door_myDoor;") > -1);
+		Assert.isFalse(classes.exists("generated/swf/generated/_library/Door_otherDoor.hx"));
+
+		var door = classes.get("generated/swf/generated/_library/Door_myDoor.hx");
+		Assert.same([
+			"myArt:swf.generated._library.Door_myDoor_myArt",
+			"label:openfl.text.TextField",
+			"button:openfl.display.SimpleButton",
+			"picture:openfl.display.Bitmap",
+			"late:openfl.display.MovieClip",
+			"child:Child",
+			"missing:Dynamic",
+			"invalid:Dynamic",
+			"mixed:openfl.display.DisplayObject"
+		], getNamedChildren(door));
+
+		// clips that hold each other
+		Assert.same(["back:swf.generated._library.Door_myDoor"], getNamedChildren(classes.get("generated/swf/generated/_library/Door_myDoor_myArt.hx")));
+
+		// the same names again
+		var again = generateNamedClips();
+		Assert.same(getNamedChildren(door), getNamedChildren(again.get("generated/swf/generated/_library/Door_myDoor.hx")));
+	}
+
+	public function testClipsThatHoldEachOther():Void
+	{
+		// sprite 1 places sprite 2, which is defined after it and places sprite 1
+		var builder = new SWFBuilder();
+		for (id in 1...3)
+		{
+			var sprite = SWFBuilder.createSprite(id);
+			sprite.tags.insert(0, TagDefineSpriteTest.createPlacement(3 - id));
+			builder.add(sprite);
+		}
+
+		var exporter = export(builder.link(1, "Clip").parse());
+		Assert.isTrue(exporter.libraryData.symbols.exists(1));
+		Assert.isTrue(exporter.libraryData.symbols.exists(2));
+	}
+
 	public function testSymbolClassZeroIsRoot():Void
 	{
 		// the document class is linked to character 0, and is not always named *_fla.MainTimeline
@@ -351,6 +397,74 @@ class AnimateLibraryExporterTest extends Test
 	}
 
 	// Clip has a child field of type Child
+	private static function generateNamedClips():Map<String, String>
+	{
+		var exporter = export(new SWFBuilder().parse());
+		var symbols:Map<Int, Dynamic> = new Map();
+		symbols.set(1, {type: 5, id: 1, className: "Child", frames: []});
+		symbols.set(2, {type: 5, id: 2, className: "Missing", baseClassName: "com.example.Missing", frames: []});
+		// compiled for the first time by a named clip, it would fail
+		symbols.set(3, {type: 5, id: 3, className: "Invalid", frames: [{objects: [{name: "mask", symbol: 4}]}]});
+		symbols.set(4, {type: 5, id: 4, frames: []});
+		symbols.set(5, {type: 5, id: 5, frames: [{objects: [{name: "back", symbol: 6}]}]});
+		symbols.set(6, {
+			type: 5,
+			id: 6,
+			frames: ([
+				{
+					objects: [
+						{name: "myArt", symbol: 5},
+						{name: "label", symbol: 8},
+						{name: "button", symbol: 9},
+						{name: "picture", symbol: 10},
+						{name: "switch", symbol: 4},
+						{name: "not a name", symbol: 4},
+						{name: "mask", symbol: 4},
+						{symbol: 4}
+					]
+				},
+				{},
+				{
+					objects: [
+						{name: "late", symbol: 4},
+						{name: "child", symbol: 1},
+						{name: "missing", symbol: 2},
+						{name: "invalid", symbol: 3},
+						{name: "mixed", symbol: 4}
+					]
+				},
+				{objects: [{name: "mixed", symbol: 8}]}
+			] : Array<Dynamic>)
+		});
+		symbols.set(7, {
+			type: 5,
+			id: 7,
+			className: "Door",
+			frames: [
+				{objects: [{name: "myDoor", symbol: 6}, {name: "otherDoor", symbol: 6}, {name: "plain", symbol: 4}]}
+			]
+		});
+		symbols.set(8, {type: 2, id: 8});
+		symbols.set(9, {type: 1, id: 9});
+		symbols.set(10, {type: 0, id: 10, className: "Picture"});
+		exporter.libraryData.symbols = cast symbols;
+
+		var output = [];
+		exporter.generateClasses("generated", output);
+		return [for (asset in output) StringTools.replace(asset.targetPath, "\\", "/") => (asset.data : String)];
+	}
+
+	private static function getNamedChildren(source:String):Array<String>
+	{
+		var children = [];
+		for (line in source.split("\n"))
+		{
+			var child = ~/^\s*public var (\w+)\(get, never\):(.+);/;
+			if (child.match(line)) children.push(child.matched(1) + ":" + child.matched(2));
+		}
+		return children;
+	}
+
 	private static function createChildAndClip(clipBaseClassName:String):AnimateLibraryExporter
 	{
 		var exporter = export(new SWFBuilder().parse());
